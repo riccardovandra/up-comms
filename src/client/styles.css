@@ -173,7 +173,7 @@ input:focus, textarea:focus { border-color: var(--ring); box-shadow: 0 0 0 3px c
 .narrow { max-width: 320px; }
 .caution { padding: 8px 12px; border: 1px solid color-mix(in srgb, var(--destructive) 40%, transparent); border-radius: 8px; }
 .link-panel { flex: 1 1 100%; display: flex; flex-direction: column; gap: 10px; }
-.qr { width: min(100%, 280px); border-radius: 6px; }
+.qr { width: min(100%, 280px); height: auto; aspect-ratio: 1; border-radius: 6px; }
 .pairing { font-size: 20px; font-weight: 600; letter-spacing: .12em; user-select: all; }
 .settings-section p > a, .account a, .steps a { color: var(--info-fg); }
 .steps { padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
