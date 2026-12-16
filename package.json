@@ -38,14 +38,14 @@
       "ENCRYPTION_KEY": {
         "description": "Encrypts the tokens of the accounts you connect. Use a random value of 32 or more characters, for example from `openssl rand -base64 32`. Keep a copy: changing it signs every connected account out."
       },
-      "GOOGLE_CLIENT_ID": {
-        "description": "Optional, not needed to deploy. Client ID of your Google OAuth client, for Gmail. Set it later in the Worker's settings, with the `GOOGLE_CLIENT_SECRET` secret. The README has the steps."
+      "DB": {
+        "description": "The database for your accounts and their encrypted sign-ins. It never holds a message."
       },
-      "OWNER_EMAILS": {
-        "description": "Optional, not needed to deploy. Comma-separated email addresses that sign in by email code. Set it later in the Worker's settings."
+      "MEDIA": {
+        "description": "A storage bucket that nothing uses yet. Cloudflare may ask for a payment card to create it."
       },
-      "EMAIL_FROM": {
-        "description": "Optional, not needed to deploy. Sender of sign-in codes, such as `UP Comms <comms@example.com>`, with its domain verified in [Resend](https://resend.com/domains). Set it later in the Worker's settings, with the `RESEND_API_KEY` secret."
+      "FRAME_ANCESTORS": {
+        "description": "Which other apps may show UP Comms in a frame. Leave it as it is."
       }
     }
   }

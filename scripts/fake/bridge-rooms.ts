@@ -73,13 +73,17 @@ async function as<T = Json>(
 const bot = (network: Network) => `@${network}bot:${DOMAIN}`;
 const ghost = (network: Network, id: string) => `@${network}_${id}:${DOMAIN}`;
 
-async function person(network: Network, id: string, name: string): Promise<string> {
-  const user = ghost(network, id);
-  await as(network, user, "POST", "client/v3/register", {
+/** Adds a user. One that exists already is fine. */
+const register = (network: Network, user: string) =>
+  as(network, user, "POST", "client/v3/register", {
     type: "m.login.application_service",
-    username: `${network}_${id}`,
+    username: user.slice(1, user.indexOf(":")),
     inhibit_login: true,
   });
+
+async function person(network: Network, id: string, name: string): Promise<string> {
+  const user = ghost(network, id);
+  await register(network, user);
   await as(network, user, "PUT", `client/v3/profile/${encodeURIComponent(user)}/displayname`, {
     displayname: name,
   });
@@ -168,6 +172,16 @@ const redact = (network: Network, room: string, user: string, event: string) =>
     {},
   );
 
+// `docker compose up -d` returns before a new box answers.
+for (const start = Date.now(); ; await new Promise((resolve) => setTimeout(resolve, 1000))) {
+  const health = await fetch(`${base}/health`).catch(() => null);
+  if (health?.ok) break;
+  if (Date.now() - start > 120_000) {
+    console.error(`No box answers at ${base}. Look at: docker compose logs`);
+    process.exit(1);
+  }
+}
+
 if (action === "say") {
   const [network, name, ...words] = rest as [Network, string, ...Array<string>];
   const { joined_rooms } = await as<{ joined_rooms: Array<string> }>(
@@ -188,6 +202,10 @@ if (action === "say") {
   console.error("No chat has that name.");
   process.exit(1);
 }
+
+// A bridge registers its own bot when it starts. Telegram's never starts on a box
+// without an api_id, so its bot is missing. All come first: a failure adds no chat.
+for (const network of Object.keys(NAMES) as Array<Network>) await register(network, bot(network));
 
 // WhatsApp: a direct chat with every shape of message, a group, and what must stay hidden.
 const marta = await person("whatsapp", "s2fixture01", "Marta Olsen");
