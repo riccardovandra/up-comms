@@ -9,8 +9,10 @@ import json
 import os
 import pathlib
 import re
+import socket
 import subprocess
 import sys
+import time
 
 SECRETS = pathlib.Path("/secrets/env")
 CONFIG = pathlib.Path("/run/synapse")
@@ -188,6 +190,14 @@ for name in list(os.environ):
 run = ["gosu", "991:991", sys.executable, "-m", "synapse.app.homeserver", "-c", str(CONFIG / "homeserver.yaml")]
 # Makes the signing key on the first start, and leaves one that is there alone.
 subprocess.run([*run, "--generate-keys"], check=True)
+
+# Compose starts Postgres first. Railway starts everything at once.
+while True:
+    try:
+        socket.create_connection((os.environ.get("POSTGRES_HOST", "postgres"), 5432), timeout=5).close()
+        break
+    except OSError:
+        time.sleep(2)
 
 os.environ["SYNAPSE_CONFIG_PATH"] = str(CONFIG / "homeserver.yaml")
 os.execv("/start.py", ["/start.py"])
