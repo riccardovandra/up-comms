@@ -1,5 +1,10 @@
 /** Gmail API messages to the app's shapes. Pure functions, so the tests need no server. */
-import type { CommsConversation, CommsMessage } from "../../../shared/comms.ts";
+import type {
+  CommsConversation,
+  CommsMessage,
+  CommsRecipients,
+  CommsReplyTargets,
+} from "../../../shared/comms.ts";
 import { base64UrlDecode } from "../../crypto.ts";
 import { htmlToText } from "./htmlText.ts";
 
@@ -300,12 +305,21 @@ const withoutRepeats = (addresses: ReadonlyArray<MailAddress>) =>
   );
 
 /**
- * Who a reply goes to: the latest message's Reply-To or sender, or its
- * recipients when the account sent it. Reply all adds everyone else on that
- * message as Cc. Null when there is no one to answer.
+ * Who a reply goes to: the Reply-To or sender of the message it answers (the
+ * latest, unless `messageId` names another), or its recipients when the account
+ * sent it. Reply all adds everyone else on that message as Cc. Null when there
+ * is no one to answer, or the message is gone.
  */
-export function replyTo(thread: GmailThread, account: string, all: boolean): MailReply | null {
-  const latest = visibleMessages(thread).at(-1);
+export function replyTo(
+  thread: GmailThread,
+  account: string,
+  all: boolean,
+  messageId?: string,
+): MailReply | null {
+  const messages = visibleMessages(thread);
+  const latest = messageId
+    ? messages.find((message) => message.id === messageId)
+    : messages.at(-1);
   const sender = parseAddresses(headerOf(latest?.payload, "From"))[0];
   if (!latest || !sender) return null;
   const isMe = (address: MailAddress) => sameEmail(address.email, account);
@@ -323,7 +337,7 @@ export function replyTo(thread: GmailThread, account: string, all: boolean): Mai
       )
     : [];
   const subject = subjectOf(latest);
-  const messageId = messageIds(headerOf(latest.payload, "Message-ID"))[0] ?? null;
+  const inReplyTo = messageIds(headerOf(latest.payload, "Message-ID"))[0] ?? null;
   const earlier = messageIds(headerOf(latest.payload, "References"));
   const before =
     earlier.length > 0 ? earlier : messageIds(headerOf(latest.payload, "In-Reply-To")).slice(0, 1);
@@ -331,7 +345,21 @@ export function replyTo(thread: GmailThread, account: string, all: boolean): Mai
     to,
     cc,
     subject: /^re:/i.test(subject) ? subject : `Re: ${subject}`.trim(),
-    inReplyTo: messageId,
-    references: [...before, ...(messageId ? [messageId] : [])],
+    inReplyTo,
+    references: [...before, ...(inReplyTo ? [inReplyTo] : [])],
   };
+}
+
+const shownAddress = ({ name, email }: MailAddress) =>
+  sameEmail(name, email) ? email : `${name} <${email}>`;
+
+/** The people `replyTo` gives, for the user to see before sending. */
+export function replyTargets(thread: GmailThread, account: string): CommsReplyTargets | null {
+  const latest = visibleMessages(thread).at(-1);
+  const recipients = (all: boolean): CommsRecipients | null => {
+    const reply = latest ? replyTo(thread, account, all, latest.id) : null;
+    return reply && { to: reply.to.map(shownAddress), cc: reply.cc.map(shownAddress) };
+  };
+  const [reply, replyAll] = [recipients(false), recipients(true)];
+  return latest && reply && replyAll ? { messageId: latest.id, reply, replyAll } : null;
 }

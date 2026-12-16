@@ -97,6 +97,40 @@ describe("the Gmail source", () => {
     expect(second!.headers.cc ?? "").not.toContain(ADA);
   });
 
+  it("sends to the people it showed, also when the account wrote last", async () => {
+    const shown = async () => (await messages(VENDOR)).replyTargets!;
+    const send = (extra: object) =>
+      app.read("POST", at("send"), { conversationId: VENDOR, text: "Ok", ...extra });
+    const desk = ["Vendor Desk <desk@vendor-fixture.example>"];
+
+    const first = await shown();
+    expect(first.reply).toEqual({ to: desk, cc: [] });
+    expect(first.replyAll.cc).toHaveLength(2);
+    await send({ replyToMessageId: first.messageId, replyAll: true });
+
+    // Now the account's own message is the last one.
+    const second = await shown();
+    expect(second.messageId).not.toBe(first.messageId);
+    expect(second.reply).toEqual({ to: desk, cc: [] });
+    await send({ replyToMessageId: second.messageId });
+
+    const sent = app.google.mail.map(({ headers }) => [headers.to, headers.cc]);
+    expect(sent).toEqual([
+      [first.replyAll.to.join(", "), first.replyAll.cc.join(", ")],
+      [second.reply.to.join(", "), undefined],
+    ]);
+  });
+
+  it("sends nothing when the message it answers is gone", async () => {
+    const response = await app.call("POST", at("send"), {
+      conversationId: VENDOR,
+      text: "Ok",
+      replyToMessageId: "gone",
+    });
+    expect((await refusal(response)).message).toContain("Nothing was sent");
+    expect(app.google.mail).toEqual([]);
+  });
+
   it("saves a draft without sending or showing it in the thread", async () => {
     const before = (await messages(VENDOR)).messages.length;
     await app.read("POST", at("drafts"), { conversationId: VENDOR, text: "Later" });

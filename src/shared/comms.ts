@@ -84,6 +84,19 @@ export interface CommsConversationsResult {
   readonly unreadKnown: boolean;
 }
 
+/** Who a reply goes to, each as `Name <address>` or the bare address. */
+export interface CommsRecipients {
+  readonly to: ReadonlyArray<string>;
+  readonly cc: ReadonlyArray<string>;
+}
+
+export interface CommsReplyTargets {
+  /** The message a reply answers. Send it back as `replyToMessageId` to reach exactly these people. */
+  readonly messageId: string;
+  readonly reply: CommsRecipients;
+  readonly replyAll: CommsRecipients;
+}
+
 export interface CommsMessagesResult {
   /** Oldest first. */
   readonly messages: ReadonlyArray<CommsMessage>;
@@ -91,6 +104,8 @@ export interface CommsMessagesResult {
   readonly nextCursor: string | null;
   /** The conversation's own row, when the source knows it: a deep link has no list to look in. */
   readonly conversation: CommsConversation | null;
+  /** Mail only, and null when there is no one to answer. The UI shows it before anything is sent. */
+  readonly replyTargets?: CommsReplyTargets | null;
 }
 
 export interface CommsSearchHit {
@@ -113,6 +128,8 @@ export interface CommsSendInput {
   readonly text: string;
   /** Mail only: answer everyone on the message. */
   readonly replyAll?: boolean;
+  /** Mail only: the message to answer. Absent answers the latest one. */
+  readonly replyToMessageId?: string;
 }
 
 export interface CommsMarkReadInput {
@@ -183,11 +200,14 @@ export function parseSendInput(value: unknown): CommsSendInput | null {
   if (!conversationId || !text) return null;
   if (value.threadId !== undefined && !boundedText(value.threadId, MAX_ID)) return null;
   if (value.replyAll !== undefined && typeof value.replyAll !== "boolean") return null;
+  const replyToMessageId = boundedText(value.replyToMessageId, MAX_ID);
+  if (value.replyToMessageId !== undefined && !replyToMessageId) return null;
   return {
     conversationId,
     text,
     ...(value.threadId !== undefined ? { threadId: boundedText(value.threadId, MAX_ID)! } : {}),
     ...(value.replyAll ? { replyAll: true } : {}),
+    ...(replyToMessageId ? { replyToMessageId } : {}),
   };
 }
 

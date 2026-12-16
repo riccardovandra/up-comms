@@ -5,6 +5,7 @@ import {
   decodeBody,
   messageBody,
   parseAddresses,
+  replyTargets,
   replyTo,
   toConversation,
   toMessage,
@@ -186,6 +187,30 @@ describe("who a reply goes to", () => {
         false,
       ),
     ).toMatchObject({ subject: "RE: Plans", inReplyTo: "<b@x>", references: ["<a@x>", "<b@x>"] });
+  });
+
+  it("is shown exactly as it is sent", () => {
+    const given = thread({
+      From: "Dana <dana@x.example>",
+      "Reply-To": "Vendor Desk <desk@x.example>",
+      To: ME,
+      Cc: "lee@x.example",
+    });
+    expect(replyTargets(given, ME)).toEqual({
+      messageId: "m1",
+      reply: { to: ["Vendor Desk <desk@x.example>"], cc: [] },
+      replyAll: { to: ["Vendor Desk <desk@x.example>"], cc: ["lee@x.example"] },
+    });
+    expect(replyTargets(thread({}), ME)).toBeNull();
+  });
+
+  it("answers the message it names, not one that came later", () => {
+    const { messages } = thread({ From: "dana@x.example" });
+    const later = mail({ From: "kim@x.example" }, { id: "m2" });
+    const both = { id: "t1", messages: [...messages, later] };
+    expect(emails(replyTo(both, ME, false, "m1")!.to)).toEqual(["dana@x.example"]);
+    expect(emails(replyTo(both, ME, false)!.to)).toEqual(["kim@x.example"]);
+    expect(replyTo(both, ME, false, "gone")).toBeNull();
   });
 
   it("is nobody when there is no sender", () => {

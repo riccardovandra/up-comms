@@ -6,6 +6,7 @@
 import type {
   CommsConversation,
   CommsConversationsResult,
+  CommsSendInput,
   CommsSource,
 } from "../../shared/comms.ts";
 import type { Account } from "../accounts.ts";
@@ -15,6 +16,7 @@ import { gmailClient, RECONNECT_GOOGLE, type GmailClient, type QueryValue } from
 import { buildReply, rawMessage } from "./gmail/mime.ts";
 import { GMAIL_NETWORK, googleRoutes, missingGoogleConfig } from "./gmail/oauth.ts";
 import {
+  replyTargets,
   replyTo,
   toConversation,
   toMessage,
@@ -120,21 +122,24 @@ function gmailAdapter(app: AppContext, account: Account): SourceAdapter {
       messages: visibleMessages(thread).map((message) => toMessage(message, account.name)),
       nextCursor: null,
       conversation: toConversation(thread, account.name),
+      replyTargets: replyTargets(thread, account.name),
     };
   };
 
-  /** The reply to a thread's latest message, as Gmail takes it. */
-  const reply = async (
-    input: { readonly conversationId: string; readonly text: string; readonly replyAll?: boolean },
-    signal: AbortSignal,
-  ) => {
+  /** The reply to one message of a thread, as Gmail takes it. */
+  const reply = async (input: CommsSendInput, signal: AbortSignal) => {
     const thread = await client.get<GmailThread>(
       threadPath(input.conversationId),
       { format: "metadata", metadataHeaders: REPLY_HEADERS },
       signal,
     );
-    const to = replyTo(thread, account.name, input.replyAll === true);
-    if (!to) throw new SourceError("upstream_error", "This thread has no one to reply to.");
+    const to = replyTo(thread, account.name, input.replyAll === true, input.replyToMessageId);
+    if (!to) {
+      throw new SourceError(
+        "upstream_error",
+        "The message you are answering is gone or has no one to reply to. Nothing was sent.",
+      );
+    }
     return { raw: rawMessage(buildReply(account.name, to, input.text)), threadId: thread.id };
   };
 

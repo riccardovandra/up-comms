@@ -86,6 +86,12 @@ export function sourceSections(
   ].filter((section) => section.items.length > 0);
 }
 
+export const NO_SUBJECT = "(no subject)";
+
+/** A row's second line. A mail without a subject says so, as it does once opened. */
+export const previewOf = (conversation: CommsConversation): string | null =>
+  conversation.preview || (conversation.kind === "mail-thread" ? NO_SUBJECT : null);
+
 export const matchesFilter = (conversation: CommsConversation, filter: string) => {
   const wanted = filter.trim().toLowerCase();
   return (

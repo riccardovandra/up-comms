@@ -6,6 +6,17 @@ const MAX_HEIGHT = 10_000;
 /** A mail whose layout depends on the frame's height could change it for ever. */
 const MAX_FITS = 200;
 
+/**
+ * The frame's full height, so that the mail never scrolls inside it: the body's
+ * height can be a fraction, and the frame's own border takes room as well.
+ */
+export const frameHeight = (
+  body: { readonly scrollHeight: number; readonly height: number },
+  border: number,
+  scrollBar: number,
+): number =>
+  Math.min(Math.ceil(Math.max(body.scrollHeight, body.height)) + border + scrollBar, MAX_HEIGHT);
+
 /** A mail's own layout, in a frame that can run nothing and load nothing. */
 export function MailHtml(props: { readonly html: string }) {
   const [showImages, setShowImages] = useState(false);
@@ -28,7 +39,9 @@ export function MailHtml(props: { readonly html: string }) {
         if ((fits += 1) > MAX_FITS) observer?.disconnect();
         // The extra room is for a horizontal scroll bar under a wide mail.
         const wide = body.scrollWidth > element.clientWidth ? 16 : 0;
-        element.style.height = `${Math.min(body.scrollHeight + wide, MAX_HEIGHT)}px`;
+        const { height } = body.getBoundingClientRect();
+        const border = element.offsetHeight - element.clientHeight;
+        element.style.height = `${frameHeight({ scrollHeight: body.scrollHeight, height }, border, wide)}px`;
       };
       observer = new ResizeObserver(fit);
       observer.observe(body);

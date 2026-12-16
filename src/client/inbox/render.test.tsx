@@ -7,6 +7,7 @@ import { ApiError } from "../api.ts";
 import { clearQueries, loadQuery, type QuerySpec } from "../query.ts";
 import { ALL_SOURCES } from "../router.ts";
 import { ConversationList } from "./ConversationList.tsx";
+import { frameHeight } from "./MailHtml.tsx";
 import { conversationsQuery, messagesQuery, unreadQuery } from "./queries.ts";
 import { ReadingPane } from "./ReadingPane.tsx";
 
@@ -97,6 +98,18 @@ describe("the list", () => {
     await answer(unreadQuery("mail"), lists([]));
     expect(text(list([mail], "mail"))).toContain("Load more");
   });
+
+  it("says when a mail has no subject", async () => {
+    await answer(conversationsQuery("mail"), lists([conversation("t1", { preview: null })]));
+    expect(text(list([mail], "mail"))).toContain("with t1 2h (no subject)");
+  });
+});
+
+describe("a mail's frame", () => {
+  it("leaves room for its border and a fraction of a pixel", () => {
+    expect(frameHeight({ scrollHeight: 110, height: 110.42 }, 2, 0)).toBe(113);
+    expect(frameHeight({ scrollHeight: 90_000, height: 90_000 }, 2, 16)).toBe(10_000);
+  });
 });
 
 describe("the reading pane", () => {
@@ -127,8 +140,16 @@ describe("the reading pane", () => {
       ],
       nextCursor: null,
       conversation: conversation("t1"),
+      replyTargets: {
+        messageId: "m2",
+        reply: { to: ["Desk <desk@x.example>"], cc: [] },
+        replyAll: { to: ["Desk <desk@x.example>"], cc: ["lee@x.example"] },
+      },
     });
     const shown = text(pane(mail));
+    // Not the sender the list names: who really gets the reply.
+    expect(shown).toContain("To: Desk &lt;desk@x.example&gt;");
+    expect(renderToStaticMarkup(pane(mail))).toContain('placeholder="Reply to Desk…"');
     expect(shown).toMatch(/^Plans mail@x\.example/);
     expect(shown).toContain("to Lee");
     expect(shown).toContain("Show quoted text");

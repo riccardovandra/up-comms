@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import type { CommsConversation } from "../../shared/comms.ts";
 import { CONVERSATION_ICONS, Icon } from "../icons.tsx";
+import { previewOf } from "./inboxModel.ts";
 import { shortAge } from "./time.ts";
 
 export function ConversationRow(props: {
@@ -13,6 +14,7 @@ export function ConversationRow(props: {
   readonly onSelect: () => void;
 }) {
   const { conversation, hint } = props;
+  const preview = previewOf(conversation);
   const unread = conversation.unreadCount > 0;
   const time = conversation.lastActivity ? shortAge(conversation.lastActivity, props.now) : "";
   return (
@@ -32,12 +34,12 @@ export function ConversationRow(props: {
             </time>
           ) : null}
         </span>
-        {hint || conversation.preview || unread ? (
+        {hint || preview || unread ? (
           <span className="line">
             <span className="sub">
               {hint ? <span className="acct">{hint}</span> : null}
-              {hint && conversation.preview ? " · " : null}
-              {conversation.preview}
+              {hint && preview ? " · " : null}
+              {preview}
             </span>
             {unread ? (
               <span className="badge" aria-label={`${conversation.unreadCount} unread`}>

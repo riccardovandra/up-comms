@@ -6,6 +6,7 @@ import { CONVERSATION_ICONS, Icon } from "../icons.tsx";
 import { loadQuery, useQuery } from "../query.ts";
 import type { OpenConversation } from "../router.ts";
 import { EmptyState } from "./ConversationRow.tsx";
+import { NO_SUBJECT } from "./inboxModel.ts";
 import { mergeLatest, prependOlder, type History } from "./history.ts";
 import { ChatMessage, MailMessage } from "./Messages.tsx";
 import { messagesQuery, readOlder, refreshLists, showAsRead } from "./queries.ts";
@@ -81,7 +82,7 @@ export function ReadingPane(props: {
   const refresh = () => void loadQuery(spec, { force: true });
   // A mail thread reads by its subject; the list names it by sender.
   const name = mail
-    ? messages[0]?.subject || conversation.preview || "(no subject)"
+    ? messages[0]?.subject || conversation.preview || NO_SUBJECT
     : (conversation?.name ?? "");
   const agent = { source, conversationName: name, inThread: open.threadId !== null };
 
@@ -179,14 +180,8 @@ export function ReadingPane(props: {
             <ReplyBox
               source={source}
               open={open}
-              mail={mail}
-              placeholder={
-                mail
-                  ? `Reply to ${conversation.name}…`
-                  : open.threadId
-                    ? "Reply in thread…"
-                    : `Message ${conversation.name}`
-              }
+              mail={mail ? (page ? (page.replyTargets ?? "nobody") : "loading") : null}
+              placeholder={open.threadId ? "Reply in thread…" : `Message ${conversation.name}`}
               onSent={() => {
                 refresh();
                 refreshLists(source.id, true);

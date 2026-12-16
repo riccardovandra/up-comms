@@ -1,6 +1,11 @@
 import { useState, type FormEvent } from "react";
 
-import { COMMS_KIND_LABELS, MAX_SEND_TEXT, type CommsSource } from "../../shared/comms.ts";
+import {
+  COMMS_KIND_LABELS,
+  MAX_SEND_TEXT,
+  type CommsReplyTargets,
+  type CommsSource,
+} from "../../shared/comms.ts";
 import { api, ApiError } from "../api.ts";
 import type { OpenConversation } from "../router.ts";
 import { toast } from "../toast.tsx";
@@ -13,7 +18,9 @@ export const clearUnsent = () => unsent.clear();
 export function ReplyBox(props: {
   readonly source: CommsSource;
   readonly open: OpenConversation;
-  readonly mail: boolean;
+  /** Who a mail goes to, as the account itself works it out. Null for a chat. */
+  readonly mail: CommsReplyTargets | "loading" | "nobody" | null;
+  /** For a chat. A mail names its recipients. */
   readonly placeholder: string;
   readonly onSent: () => void;
 }) {
@@ -24,6 +31,18 @@ export function ReplyBox(props: {
   const [busy, setBusy] = useState<"send" | "draft" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const targets = typeof mail === "object" ? mail : null;
+  const recipients = targets && (replyAll ? targets.replyAll : targets.reply);
+  // A mail is sent only once the user can see who gets it.
+  const blocked = mail !== null && !recipients;
+  const placeholder = !mail
+    ? props.placeholder
+    : replyAll
+      ? "Reply all…"
+      : recipients?.to.length === 1
+        ? `Reply to ${recipients.to[0]!.replace(/ <[^<>]*>$/, "")}…`
+        : "Reply…";
+
   const change = (next: string) => {
     setText(next);
     if (next) unsent.set(key, next);
@@ -31,7 +50,7 @@ export function ReplyBox(props: {
   };
 
   const submit = async (action: "send" | "draft") => {
-    if (busy || !text.trim()) return;
+    if (busy || blocked || !text.trim()) return;
     setBusy(action);
     setError(null);
     const input = {
@@ -39,6 +58,7 @@ export function ReplyBox(props: {
       text,
       ...(open.threadId ? { threadId: open.threadId } : {}),
       ...(replyAll ? { replyAll: true } : {}),
+      ...(targets ? { replyToMessageId: targets.messageId } : {}),
     };
     try {
       if (action === "send") await api.send(source.id, input);
@@ -55,7 +75,7 @@ export function ReplyBox(props: {
     }
   };
 
-  const ready = busy === null && text.trim().length > 0;
+  const ready = busy === null && !blocked && text.trim().length > 0;
   const send = (
     <button type="submit" className="btn primary" disabled={!ready}>
       {busy === "send" ? "Sending…" : "Send"}
@@ -75,13 +95,21 @@ export function ReplyBox(props: {
           {error}
         </div>
       ) : null}
+      {recipients ? (
+        <div className="recipients">
+          <div>To: {recipients.to.join(", ")}</div>
+          {recipients.cc.length > 0 ? <div>Cc: {recipients.cc.join(", ")}</div> : null}
+        </div>
+      ) : mail === "nobody" ? (
+        <div className="recipients">This mail has no one to reply to.</div>
+      ) : null}
       <div className="rowr">
         <textarea
           rows={mail ? 3 : 2}
           value={text}
           maxLength={MAX_SEND_TEXT}
-          placeholder={replyAll ? "Reply all…" : props.placeholder}
-          aria-label={replyAll ? "Reply all" : props.placeholder}
+          placeholder={placeholder}
+          aria-label={placeholder}
           readOnly={busy !== null}
           onChange={(event) => change(event.target.value)}
           onKeyDown={(event) => {
