@@ -1,0 +1,11 @@
+# Password for signing in, 12 or more characters. Empty or shorter turns password sign-in off.
+ADMIN_PASSWORD=
+# Encrypts the tokens of connected accounts. A random value of 32 or more characters.
+ENCRYPTION_KEY=
+
+# Gmail against the local fake Google server (`bun run fake:google`). Uncomment for local development only:
+# GOOGLE_CLIENT_ID=fake-client-id
+# GOOGLE_CLIENT_SECRET=fake-client-secret
+# GOOGLE_ACCOUNTS_URL=http://localhost:8801
+# GOOGLE_OAUTH_URL=http://localhost:8801
+# GOOGLE_GMAIL_URL=http://localhost:8801

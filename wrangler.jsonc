@@ -1,0 +1,53 @@
+{
+  "name": "up-comms",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-05-15",
+  // Deploys leave vars set in the dashboard, such as GOOGLE_CLIENT_ID, in place.
+  "keep_vars": true,
+  // Works as is on any account: `wrangler dev` locally, `bun run deploy` or the
+  // Deploy to Cloudflare button on workers.dev. A deployment needs no custom
+  // domain. To use one, add it to the Worker and set PUBLIC_ORIGIN.
+
+  // The SPA is served from Vite's build output, and falls back to index.html.
+  // The Worker runs first on every path so each response carries the
+  // FRAME_ANCESTORS policy.
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": true,
+  },
+  // No database_id: `wrangler deploy` creates or finds the database by name, and
+  // the Deploy to Cloudflare button writes the id of the one it creates here.
+  // Refer to it by the binding name, DB, since the button lets the name change.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "up-comms",
+      "migrations_dir": "migrations",
+    },
+  ],
+  // Media from chat networks. Optional: without this line the app works and
+  // stores nothing here. Nothing writes to it yet (slice S2 will).
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "up-comms-media" }],
+  // S2 (live updates) adds its Durable Object here, next to the class it exports
+  // from src/worker/live/durable.ts:
+  //   "durable_objects": { "bindings": [{ "name": "LIVE_ROOM", "class_name": "LiveRoom" }] },
+  //   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LiveRoom"] }],
+  // `migrations` is append-only, like D1 migrations: never edit an applied tag.
+  "vars": {
+    // Origins allowed to embed the app (CSP frame-ancestors): app.t3.codes (and preview),
+    // local `npx t3` and Vite dev, tailnet-served T3 Code, and the desktop
+    // renderer (t3code://app, t3code-dev://app in dev builds).
+    "FRAME_ANCESTORS": "https://app.t3.codes https://preview.t3.codes http://localhost:* http://127.0.0.1:* https://*.ts.net t3code://app t3code-dev://app",
+  },
+  // Optional vars, set in the dashboard or `.dev.vars` and left out of this file so
+  // a deploy keeps them:
+  // - PUBLIC_ORIGIN: where the app is served, such as `https://comms.example.com`.
+  //   It sets the Google redirect URL. Unset, the app uses the origin of each request.
+  // - GOOGLE_CLIENT_ID: the Google OAuth client, for Gmail.
+  // - OWNER_EMAILS: comma-separated addresses that sign in by email code.
+  // - EMAIL_FROM: the sender of sign-in codes, its domain verified in Resend.
+  // Secrets (`wrangler secret put <NAME>`): ADMIN_PASSWORD, ENCRYPTION_KEY,
+  // GOOGLE_CLIENT_SECRET, RESEND_API_KEY.
+}
