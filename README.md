@@ -2,7 +2,7 @@
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/riccardovandra/up-comms)
 
-One inbox for your mail and chat, on your own Cloudflare account. One Cloudflare Worker serves the web app and its API. Today it connects Gmail and Slack, and agents can use it over MCP. WhatsApp, Telegram and Signal are planned.
+One inbox for your mail and chat, on your own Cloudflare account. One Cloudflare Worker serves the web app and its API. It connects Gmail and Slack, and WhatsApp, Signal and Telegram through a small server of your own. Agents can use it over MCP.
 
 - Every account in one list, unread first, or one account at a time.
 - Read a thread, reply, reply all, save a draft, search.
@@ -122,6 +122,22 @@ Then close the tab without signing out. UP Comms uses the session from Cloudflar
 - The inbox asks Slack again every 30 seconds while its tab is visible. When Slack limits requests, it waits as long as Slack says.
 - The database keeps the names of people and channels and how far you have read, never a message.
 
+## Connect WhatsApp, Signal and Telegram
+
+**Read this before you link an account.** WhatsApp, Signal and Telegram do not offer this and do not support it. Meta's terms forbid unofficial WhatsApp clients. Your account could be restricted or banned. A spare number is safer for a first try.
+
+These networks need a server that stays connected, which a Worker cannot be. So you run a **bridge box**: a small server of your own that your phone links to, like WhatsApp Web. It runs on [Railway](https://railway.com) for about USD 4 to 6 a month, or on your own server with Docker.
+
+<!-- The "Deploy on Railway" button goes here once the template exists: see bridge-box/README.md. -->
+
+1. Start a box: [on Railway](bridge-box/README.md#start-one-on-railway) or [on your own server](bridge-box/README.md#start-one-on-your-own-server).
+2. In UP Comms, open Settings and paste the box's address and its key.
+3. Choose **Link** next to a network. WhatsApp and Signal show a QR code to scan with your phone. Telegram asks for your phone number and the code it sends you, and needs [an id of your own](bridge-box/README.md#telegram) first.
+
+Your chats are stored on the box, readable by whoever controls it. The Worker's database keeps the box's address, its encrypted key and which networks are linked, never a message.
+
+New messages show within a second or so while the app is open. UP Comms keeps one connection to the box for that, and closes it with the last tab.
+
 ## Connect agents
 
 An agent reads, searches and drafts in your inbox through the [Model Context Protocol](https://modelcontextprotocol.io) at `/mcp`, with a token you make for it.
@@ -212,6 +228,18 @@ bun scripts/fake/slack.ts        # http://localhost:8811
 ```
 
 It has two invented workspaces, one for each kind of token, with many channels. Open it in a browser to make one slow, failing, limited or signed out, to deliver a message, and to see what was sent and marked read. After "expire the token", change `1` to `2` in that workspace's values, as you would replace a secret, and restart the app.
+
+For WhatsApp, Signal and Telegram, run a bridge box on your computer, fill it with invented chats, and start the pretend phones in front of it. This needs Docker:
+
+```sh
+cd bridge-box
+BRIDGE_BOX_PORT=8821 docker compose up -d --build
+docker compose exec -T synapse cat /secrets/env | bun ../scripts/fake/bridge-rooms.ts http://localhost:8821
+docker compose run --rm key      # the key to paste in Settings
+FAKE_BRIDGE_TARGET=http://localhost:8821 bun ../scripts/fake/bridge-box.ts   # http://localhost:8822
+```
+
+Connect UP Comms to `http://localhost:8822`, choose **Link**, then open `http://localhost:8822/fake/scan?network=whatsapp` to act as the phone. `scripts/fake/bridge-box.ts` lists the rest.
 
 To see UP Comms inside another app, run the fake host, with the app's address. It frames the app and answers the "Add to composer" and "New thread" buttons:
 

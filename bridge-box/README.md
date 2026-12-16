@@ -1,5 +1,150 @@
 # Bridge box
 
-Owner: slice S2. Nothing is here yet.
+A small server of your own that brings WhatsApp, Signal and Telegram into UP Comms. Your phone links to it the way it links to WhatsApp Web. Gmail and Slack work without it.
 
-This folder will hold the server that connects WhatsApp, Telegram and Signal: a Matrix homeserver (Synapse on Postgres) with the mautrix bridges, as a `docker-compose.yml` and a Railway template. Gmail works without it.
+## Read this first
+
+- **WhatsApp, Signal and Telegram do not offer this and do not support it.** It works through unofficial clients made by the [mautrix](https://github.com/mautrix) project.
+- **Meta's terms forbid unofficial WhatsApp clients.** Telegram says it watches accounts that use unofficial ones more closely.
+- **Your account could be restricted or banned.** A spare number is safer for a first try.
+- It can stop working whenever one of the three changes something, until the bridge is updated.
+
+## What it is
+
+| Part | What it does | Reachable from the internet |
+| --- | --- | --- |
+| [Synapse](https://github.com/element-hq/synapse) | Holds the chats. UP Comms talks to it. | Yes, over HTTPS, with the key only |
+| One bridge for each network | Links to your phone, passes messages on | No |
+| Postgres | Stores the chats and the links to your phones | No |
+
+It needs about 400 MB of memory, and less than 1 GB of disk to begin with. Pictures and files people send you add to that.
+
+**The box holds your messages, readable by whoever controls it.** The networks encrypt messages up to the box, and the box has to open them to show them to you. Matrix's own encryption between the bridges and Synapse is off: it would protect nothing here, since its keys would be on the same box. Run it on a server or account only you control.
+
+One person uses a box. Nobody can sign up or sign in with a password, guests are refused, and it does not talk to other Matrix servers.
+
+## Start one on Railway
+
+[Railway](https://railway.com) runs it for you, for about USD 4 to 6 a month at its prices of December 2026. That is mostly memory, at USD 10 for each GB a month.
+
+<!-- The one-click button goes here once the template exists. See "Publish the Railway template" below. -->
+
+You need [Bun](https://bun.sh) and the [Railway CLI](https://docs.railway.com/cli), signed in with `railway login`.
+
+```sh
+git clone https://github.com/riccardovandra/up-comms
+cd up-comms/bridge-box
+railway init --name up-comms-bridge-box
+bun railway.ts
+```
+
+It is ready about two minutes later. In your Railway project, open the **synapse** service:
+
+- **Settings**, under Networking, shows its address. It ends in `.up.railway.app`.
+- **Variables** holds its key, `UP_COMMS_KEY`.
+
+Then [connect it](#connect-it-to-up-comms).
+
+## Start one on your own server
+
+You need Docker Engine 26 or newer with Compose, and an address with HTTPS.
+
+```sh
+git clone https://github.com/riccardovandra/up-comms
+cd up-comms/bridge-box
+docker compose up -d --build
+docker compose run --rm key      # prints the key for UP Comms
+```
+
+The box listens on `127.0.0.1:8008`, for that server only. Put HTTPS in front of it. With [Caddy](https://caddyserver.com), this is the whole config:
+
+```
+bridge.example.com {
+  reverse_proxy 127.0.0.1:8008
+}
+```
+
+A [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) to `http://localhost:8008` works too, and needs no open port. UP Comms runs on Cloudflare, so the address has to be reachable from the internet. UP Comms refuses an address without HTTPS.
+
+To use another port, copy `.env.example` to `.env` and set `BRIDGE_BOX_PORT`.
+
+## Connect it to UP Comms
+
+1. In UP Comms, open **Settings**, then **WhatsApp, Signal and Telegram**.
+2. Paste the box's address and its key, and choose **Connect**.
+3. Next to a network, choose **Link**.
+   - **WhatsApp**: on the phone, Settings, Linked devices, Link a device. Scan the code. You can also link with the phone number: UP Comms then shows a code to type on the phone.
+   - **Signal**: on the phone, Settings, Linked devices, link a new device. Scan the code.
+   - **Telegram**: type the phone number, then the code Telegram sends you, then your password if you set one. [Set it up](#telegram) first.
+
+Chats arrive over the next minutes, with the most recent messages. Older ones stay on your phone.
+
+### Telegram
+
+Telegram wants every app to have its own id, so you get one for yourself. It is free.
+
+1. Open [my.telegram.org](https://my.telegram.org) and sign in with your phone number. The code arrives in Telegram, not by SMS.
+2. Choose **API development tools**.
+3. Fill in a title and a short name of your choice, and pick **Desktop**. The URL can stay empty.
+4. Copy **App api_id** (a number) and **App api_hash** (32 letters and digits). Keep the hash to yourself: Telegram does not let you replace it.
+5. Give both to the box:
+   - Railway: in the **telegram** service, under Variables, fill in `TELEGRAM_API_ID` and `TELEGRAM_API_HASH`, and deploy the change. If UP Comms still says they are missing, redeploy the **synapse** service.
+   - Your own server: put them in `.env` next to `docker-compose.yml`, then run `docker compose up -d`.
+
+WhatsApp and Signal work without this.
+
+## Good to know
+
+- **The phone stays in charge.** WhatsApp ends the link when the phone has been offline for about two weeks. You can end a link on the phone at any time, under Linked devices. UP Comms then says so, keeps the chats it has, and offers **Link again**.
+- **Unlink** in UP Comms removes that network's chats from the box. They stay on your phone.
+- **Disconnect** only makes UP Comms forget the box. Your phones stay linked to it until you unlink them.
+- Reading a chat in UP Comms marks it as read on your phone too, and the sender sees that if read receipts are on.
+- Chats you muted on the phone show no unread count.
+- Pictures show in UP Comms. Other files show as a line of text. Calls and stories do not come in.
+
+## Look after it
+
+**Change the key.** The old one stops working at once. Then paste the new one into UP Comms.
+
+- Railway: set `UP_COMMS_KEY` in the **synapse** service to a new random value of 32 or more characters, such as from `openssl rand -hex 32`.
+- Your own server:
+
+  ```sh
+  docker compose run --rm --entrypoint rm setup /secrets/all/UP_COMMS_KEY
+  docker compose up -d --force-recreate synapse
+  docker compose run --rm key
+  ```
+
+**Leave the other secrets alone.** The databases and the links to your phones depend on them. Setting up again never changes them.
+
+**Update.** Run `git pull`, then `docker compose up -d --build` or `bun railway.ts`. The versions are fixed in the Dockerfiles, so an update is always a change you choose. Networks stop accepting old clients, so look for one every month or two.
+
+**Back up.** On your own server, stop the box and copy its three volumes together: `up-comms-bridge-box_postgres`, `up-comms-bridge-box_synapse` and `up-comms-bridge-box_secrets`. On Railway, turn on backups for the two volumes. Whoever has a backup can read your chats and act as your linked device.
+
+**Remove it.** Unlink each network in UP Comms first, so nothing stays on your phone's list of devices. Then delete the Railway project, or run `docker compose down --volumes`, which deletes every chat on the box.
+
+**When something does not work**, look at the logs: `docker compose logs`, or each service's logs on Railway. They hold warnings only, since more detail would write QR codes and phone numbers.
+
+## How it is put together
+
+- Six random secrets are made once per box. Every token and database password follows from one of them, so each container works out its own config when it starts and no files are shared. Railway cannot share a volume between services.
+- Only Synapse and Postgres have a volume. Synapse keeps its signing key and the media there.
+- UP Comms links phones through the bridges' own linking API. `synapse/up_comms_box.py` passes on the few calls that needs, for the key only. The bridges also have a chat bot for this, but login codes sent to it would be stored as messages, and its answers are text for people.
+- `bridge/start.sh` and `synapse/start.py` hold every setting that differs from the defaults.
+
+To work on UP Comms without a phone, see `scripts/fake/bridge-rooms.ts` and `scripts/fake/bridge-box.ts`.
+
+### Publish the Railway template
+
+For the maintainer, once this repository is public. Not done or tested yet.
+
+1. In a Railway project made by `railway.ts`, open the project's settings, and under **Generate Template from Project** choose **Create Template**.
+2. In every service, set the source to this GitHub repository with `bridge-box` as root directory, and check the Dockerfile path, such as `postgres/Dockerfile`. Railway's documentation does not say whether that path starts at the root directory. If a build does not find the file, use `bridge-box/postgres/Dockerfile`.
+3. Replace each of the six secrets with `${{secret(64, "abcdef0123456789")}}`: `POSTGRES_PASSWORD` in postgres, `UP_COMMS_KEY` and `SYNAPSE_SECRET` in synapse, and `WHATSAPP_SECRET`, `TELEGRAM_SECRET` and `SIGNAL_SECRET` in their own bridges. **Check that no real value is left.** The other variables refer to these and stay as they are.
+4. Leave `TELEGRAM_API_ID` and `TELEGRAM_API_HASH` empty, and describe them as optional, with a link to [Telegram](#telegram) above.
+5. Check the volumes (`/var/lib/postgresql` in postgres, `/data` in synapse), the health check `/health` in synapse, and that only synapse has a public address, on port 8008.
+6. Start a box from the template's link and connect it. Then put the button in place of the comment in this file and in the main README, with the template's code:
+
+   ```md
+   [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/CODE?utm_medium=integration&utm_source=button&utm_campaign=up-comms)
+   ```

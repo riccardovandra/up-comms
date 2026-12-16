@@ -145,7 +145,10 @@ function EveryInbox(props: BodyProps) {
     <>
       {sources.map((source, at) => {
         const error = listed[at]?.error ?? unread.get(source.id)?.error;
-        return error ? <SourceError key={source.id} name={source.name} error={error} /> : null;
+        if (error) return <SourceError key={source.id} name={source.name} error={error} />;
+        return source.status === "needs_sign_in" && listed[at]?.data ? (
+          <SignedOut key={source.id} source={source} />
+        ) : null;
       })}
       {waiting.length > 0 && !empty ? (
         <div role="status" className="note clip">
@@ -184,7 +187,11 @@ function OneInbox(props: BodyProps & { readonly source: CommsSource }) {
   const waiting = !listed.data && !listed.error;
   return (
     <>
-      {error ? <SourceError error={error} /> : null}
+      {error ? (
+        <SourceError error={error} />
+      ) : source.status === "needs_sign_in" && listed.data ? (
+        <SignedOut source={source} />
+      ) : null}
       {listed.data && unread && !unread.data && !unread.error ? (
         <div role="status" className="note">
           Checking for unread messages…
@@ -258,6 +265,19 @@ function RowSection(
   );
 }
 
+const Reconnect = () => (
+  <button type="button" className="link" onClick={() => navigate("/settings")}>
+    Reconnect
+  </button>
+);
+
+/** An account that can still be read but gets nothing new, such as chats kept on a bridge box. */
+const SignedOut = (props: { readonly source: CommsSource }) => (
+  <div role="alert" className="note err">
+    {props.source.name} is no longer connected, so nothing new arrives. <Reconnect />
+  </div>
+);
+
 function SourceError(props: { readonly name?: string; readonly error: ApiError }) {
   const { name, error } = props;
   return (
@@ -267,9 +287,7 @@ function SourceError(props: { readonly name?: string; readonly error: ApiError }
       {error.code === "needs_sign_in" ? (
         <>
           {" "}
-          <button type="button" className="link" onClick={() => navigate("/settings")}>
-            Reconnect
-          </button>
+          <Reconnect />
         </>
       ) : null}
     </div>

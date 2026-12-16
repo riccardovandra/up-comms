@@ -28,13 +28,13 @@
     },
   ],
   // Media from chat networks. Optional: without this line the app works and
-  // stores nothing here. Nothing writes to it yet (slice S2 will).
+  // stores nothing here. Nothing writes to it yet.
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "up-comms-media" }],
-  // S2 (live updates) adds its Durable Object here, next to the class it exports
-  // from src/worker/live/durable.ts:
-  //   "durable_objects": { "bindings": [{ "name": "LIVE_ROOM", "class_name": "LiveRoom" }] },
-  //   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LiveRoom"] }],
+  // Live updates for WhatsApp, Telegram and Signal (src/worker/live/). One object
+  // per connected bridge box, which runs only while the app is open in a tab.
   // `migrations` is append-only, like D1 migrations: never edit an applied tag.
+  "durable_objects": { "bindings": [{ "name": "LIVE_ROOM", "class_name": "LiveRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LiveRoom"] }],
   "vars": {
     // Origins allowed to embed the app (CSP frame-ancestors): app.t3.codes (and preview),
     // local `npx t3` and Vite dev, tailnet-served T3 Code, and the desktop

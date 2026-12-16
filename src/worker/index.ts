@@ -10,7 +10,7 @@ import { errorResponse, type AppContext } from "./http.ts";
 import { handleMcp } from "./mcp/index.ts";
 import { openVault } from "./vault.ts";
 
-// The live-update Durable Object class, once S2 adds it.
+// The live-update Durable Object class.
 export * from "./live/durable.ts";
 
 function appContext(request: Request, env: Env, ctx: ExecutionContext): AppContext {

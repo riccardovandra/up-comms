@@ -5,5 +5,5 @@
     "lib": ["ES2023", "WebWorker"],
     "types": ["@cloudflare/workers-types", "node"]
   },
-  "include": ["src/worker", "src/shared", "scripts/fake"]
+  "include": ["src/worker", "src/shared", "scripts/fake", "bridge-box"]
 }

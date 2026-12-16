@@ -1,0 +1,90 @@
+# The bridge box: Synapse, Postgres and the WhatsApp, Telegram and Signal
+# bridges. `docker compose up -d --build` starts it. See README.md.
+name: up-comms-bridge-box
+
+x-service: &service
+  restart: unless-stopped
+  logging:
+    options: { max-size: 5m, max-file: "2" }
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  # Makes the secrets once, then stops.
+  setup:
+    image: postgres:18.6-alpine@sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b
+    entrypoint: ["sh", "/setup.sh"]
+    network_mode: none
+    volumes:
+      - ./compose/setup.sh:/setup.sh:ro
+      - secrets:/secrets
+
+  # Prints the key to paste into UP Comms: docker compose run --rm key
+  key:
+    image: postgres:18.6-alpine@sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b
+    entrypoint: ["sed", "-n", "s/^UP_COMMS_KEY=//p", "/secrets/env"]
+    profiles: [key]
+    network_mode: none
+    volumes:
+      - { type: volume, source: secrets, target: /secrets, read_only: true, volume: { subpath: synapse } }
+
+  postgres:
+    <<: *service
+    build: { context: ., dockerfile: postgres/Dockerfile }
+    depends_on: { setup: { condition: service_completed_successfully } }
+    volumes:
+      - postgres:/var/lib/postgresql
+      - { type: volume, source: secrets, target: /secrets, read_only: true, volume: { subpath: postgres } }
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    mem_limit: 384m
+
+  synapse:
+    <<: *service
+    build: { context: ., dockerfile: synapse/Dockerfile }
+    depends_on: { postgres: { condition: service_healthy } }
+    environment:
+      TELEGRAM_API_ID: ${TELEGRAM_API_ID:-}
+    # Only this server, on this port. Put an HTTPS proxy or tunnel in front.
+    ports: ["127.0.0.1:${BRIDGE_BOX_PORT:-8008}:8008"]
+    volumes:
+      - synapse:/data
+      - { type: volume, source: secrets, target: /secrets, read_only: true, volume: { subpath: synapse } }
+    mem_limit: 768m
+
+  whatsapp:
+    <<: *service
+    build: { context: ., dockerfile: bridge/whatsapp.Dockerfile }
+    depends_on: { synapse: { condition: service_started } }
+    tmpfs: ["/data"]
+    volumes:
+      - { type: volume, source: secrets, target: /secrets, read_only: true, volume: { subpath: whatsapp } }
+    mem_limit: 384m
+
+  telegram:
+    <<: *service
+    build: { context: ., dockerfile: bridge/telegram.Dockerfile }
+    depends_on: { synapse: { condition: service_started } }
+    environment:
+      TELEGRAM_API_ID: ${TELEGRAM_API_ID:-}
+      TELEGRAM_API_HASH: ${TELEGRAM_API_HASH:-}
+    tmpfs: ["/data"]
+    volumes:
+      - { type: volume, source: secrets, target: /secrets, read_only: true, volume: { subpath: telegram } }
+    mem_limit: 384m
+
+  signal:
+    <<: *service
+    build: { context: ., dockerfile: bridge/signal.Dockerfile }
+    depends_on: { synapse: { condition: service_started } }
+    tmpfs: ["/data"]
+    volumes:
+      - { type: volume, source: secrets, target: /secrets, read_only: true, volume: { subpath: signal } }
+    mem_limit: 384m
+
+volumes:
+  postgres:
+  synapse:
+  secrets:

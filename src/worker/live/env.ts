@@ -1,2 +1,5 @@
-/** Owner: slice S2. Bindings of the live-update Durable Object, such as LIVE_ROOM. */
-export interface LiveEnv {}
+/** The live-update Durable Object, one per connected account (durable.ts). */
+export interface LiveEnv {
+  /** Without it the app still refreshes on focus and every 30 seconds. */
+  readonly LIVE_ROOM?: DurableObjectNamespace;
+}

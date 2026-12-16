@@ -21,6 +21,7 @@ One inbox for mail and chat, for people and agents, on Cloudflare Workers and D1
 - `src/worker/routes.ts`: every `/api` route. A module exports its own list of `ApiRoute`; the router checks the session and the request's origin first.
 - `src/worker/mcp/`: `/mcp` for agents. `tools.ts` holds the tools, `tokens.ts` the API tokens, `actions.ts` the record of what agents did.
 - `src/client/inbox/`, `src/client/settings/networks/`: the inbox, and one settings section per network.
+- `bridge-box/`: the server behind WhatsApp, Signal and Telegram. `src/worker/sources/matrix/` reads it, `src/worker/live/` watches it while a tab is open.
 - `src/worker/testing/harness.ts`: the whole API over the real migrations and the fake Google, for tests.
 
 ## Adding to it

@@ -45,6 +45,24 @@ const Who = ({ message, now }: Pick<MessageProps, "message" | "now">) => (
   </header>
 );
 
+/** A picture from the app's own API. One that cannot be shown leaves the text line above it. */
+function Picture(props: { readonly image: NonNullable<CommsMessage["image"]> }) {
+  const { url, width, height } = props.image;
+  const [failed, setFailed] = useState(false);
+  if (failed) return null;
+  return (
+    <img
+      className="picture"
+      src={url}
+      width={width}
+      height={height}
+      alt=""
+      loading="lazy"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
 export function ChatMessage(
   props: MessageProps & { readonly onOpenThread: ((threadId: string) => void) | null },
 ) {
@@ -62,6 +80,7 @@ export function ChatMessage(
       </div>
       <Who message={message} now={props.now} />
       <MessageText parts={splitCommsText(message.text)} />
+      {message.image ? <Picture image={message.image} /> : null}
       {onOpenThread && replies > 0 ? (
         <button
           type="button"
