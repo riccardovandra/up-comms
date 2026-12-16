@@ -129,7 +129,8 @@ export function accountStore(
         .prepare("DELETE FROM accounts WHERE network = ? AND id = ?")
         .bind(network, id)
         .run();
-      return result.meta.changes === 1;
+      // D1 also counts the rows of other tables that went with it.
+      return result.meta.changes > 0;
     },
 
     async secret(account) {

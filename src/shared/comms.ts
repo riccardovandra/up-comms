@@ -68,6 +68,8 @@ export interface CommsMessage {
    * Only `src/client/inbox/mailHtml.ts` may turn it into a document.
    */
   readonly html?: string;
+  /** A picture to show under the text. `url` is a path of this app, which checks the session. */
+  readonly image?: { readonly url: string; readonly width?: number; readonly height?: number };
 }
 
 export interface CommsSourcesResult {
