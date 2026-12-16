@@ -54,8 +54,10 @@ You need Git, Docker Engine 26 or newer with Compose, and a domain name for the 
 git clone https://github.com/riccardovandra/up-comms
 cd up-comms/bridge-box
 docker compose up -d --build
-docker compose run --rm key      # prints the key for UP Comms
+docker compose run --rm key
 ```
+
+The last command prints the key for UP Comms.
 
 The box listens on `127.0.0.1:8008`, for that server only. UP Comms runs on Cloudflare, so it has to reach the box from the internet, and it refuses an address without HTTPS. Put a web server in front that adds HTTPS. With [Caddy](https://caddyserver.com), this is the whole config, with your own domain name:
 

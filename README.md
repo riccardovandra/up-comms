@@ -45,13 +45,23 @@ You need [Bun](https://bun.sh), [Node.js](https://nodejs.org) 24 and Git. On Win
 git clone https://github.com/riccardovandra/up-comms
 cd up-comms
 bun install --frozen-lockfile
-bunx wrangler login                        # opens Cloudflare in your browser
+bunx wrangler login
 bun run deploy
-bunx wrangler secret put ADMIN_PASSWORD    # asks for the password
-bunx wrangler secret put ENCRYPTION_KEY    # asks for the key
 ```
 
-The first deploy prints `Couldn't find a D1 DB` as an error and goes on. This is expected: that deploy creates the database.
+Wrangler is Cloudflare's terminal program. `login` opens Cloudflare in your browser. The first deploy prints `Couldn't find a D1 DB` as an error and goes on. This is expected: that deploy creates the database.
+
+Then set the password. The command asks for it:
+
+```sh
+bunx wrangler secret put ADMIN_PASSWORD
+```
+
+And the key, in the same way:
+
+```sh
+bunx wrangler secret put ENCRYPTION_KEY
+```
 
 ### Open it
 
@@ -77,13 +87,18 @@ bun install --frozen-lockfile
 bun run deploy
 ```
 
-If you used the button, clone **your copy** of the repository and bring in the new version. Cloudflare deploys it when you push.
+If you used the button, clone **your copy** of the repository and bring in the new version. The first line is needed only once.
 
 ```sh
-git remote add upstream https://github.com/riccardovandra/up-comms   # only the first time
+git remote add upstream https://github.com/riccardovandra/up-comms
 git fetch upstream
 git checkout upstream/main -- . ':!wrangler.jsonc'
-git diff HEAD upstream/main -- wrangler.jsonc   # your names and ids stay: copy other new lines by hand
+git diff HEAD upstream/main -- wrangler.jsonc
+```
+
+The last command shows what differs in `wrangler.jsonc`, which holds your own names and database id. Keep those, and copy any other new line by hand. Then commit and push, and Cloudflare deploys it:
+
+```sh
 git commit -am "Update UP Comms"
 git push
 ```
@@ -136,8 +151,10 @@ Get the token first, as described below. Then add it in Cloudflare, under your W
 
 ```sh
 bunx wrangler secret put SLACK_TOKEN_ACME
-bunx wrangler secret put SLACK_COOKIE_ACME   # only for a browser session
+bunx wrangler secret put SLACK_COOKIE_ACME
 ```
+
+The second one is only for a browser session.
 
 Then open Settings in UP Comms: each workspace shows its name once Slack accepts the token.
 
@@ -272,44 +289,49 @@ You need [Bun](https://bun.sh) and [Node.js](https://nodejs.org) 24. Nothing her
 
 ```sh
 bun install --frozen-lockfile
-cp .dev.vars.example .dev.vars   # fill in ADMIN_PASSWORD and ENCRYPTION_KEY
-bun run dev                      # http://localhost:8800
+cp .dev.vars.example .dev.vars
+```
+
+Fill in `ADMIN_PASSWORD` and `ENCRYPTION_KEY` in `.dev.vars`, then start the app on `http://localhost:8800`:
+
+```sh
+bun run dev
 ```
 
 Run `bun run build` again after changing the client. Restart `bun run dev` after changing `.dev.vars`.
 
 ### Pretend accounts
 
-Each of these runs in its own terminal. They hold invented mail and chats, in memory, so a restart brings them back to the start. For Google and Slack, also uncomment their lines in `.dev.vars`. Open their address in a browser to make an account slow, failing or signed out, to deliver a message, and to see what was sent.
+These hold invented mail and chats, in memory, so a restart brings them back to the start. Each keeps running, so give it its own terminal. Open its address in a browser to make an account slow, failing or signed out, to deliver a message, and to see what was sent.
 
-```sh
-bun run fake:google              # http://localhost:8801, three Gmail accounts
-bun scripts/fake/slack.ts        # http://localhost:8811, a workspace for each kind of token
-```
+| Command | Address | What it is |
+| --- | --- | --- |
+| `bun run fake:google` | `http://localhost:8801` | Google, with three Gmail accounts |
+| `bun scripts/fake/slack.ts` | `http://localhost:8811` | Slack, with a workspace for each kind of token |
+| `bun scripts/fake/host.ts http://localhost:8800` | `http://127.0.0.1:8832` | Another app that shows UP Comms in a frame and answers its "Add to composer" and "New thread" buttons |
 
-After "expire the token" in the pretend Slack, change `1` to `2` in that workspace's values in `.dev.vars`, as you would replace a secret, and restart the app.
+For Google and Slack, also uncomment their lines in `.dev.vars`, and restart the app. After "expire the token" in the pretend Slack, change `1` to `2` in that workspace's values there, as you would replace a secret, and restart the app again.
 
-For WhatsApp, Signal and Telegram, run a bridge box on your computer, fill it with invented chats, and start pretend phones in front of it. This needs Docker. Do not do this on a computer that runs your real box: it would be the same one.
+For WhatsApp, Signal and Telegram, run a bridge box on your computer and fill it with invented chats. This needs Docker. Do not do this on a computer that runs your real box: it would be the same one.
 
 ```sh
 cd bridge-box
-BRIDGE_BOX_PORT=8821 TELEGRAM_API_ID=1 docker compose up -d --build   # the made-up id lets you link a pretend Telegram
+BRIDGE_BOX_PORT=8821 TELEGRAM_API_ID=1 docker compose up -d --build
 docker compose exec -T synapse cat /secrets/env | bun ../scripts/fake/bridge-rooms.ts http://localhost:8821
-docker compose run --rm key      # the key to paste in Settings
-FAKE_BRIDGE_TARGET=http://localhost:8821 bun ../scripts/fake/bridge-box.ts   # http://localhost:8822, keeps running
+docker compose run --rm key
 ```
 
-1. In UP Comms, connect the box `http://localhost:8822` with that key.
-2. For WhatsApp or Signal, choose **Link**, then open `http://localhost:8822/fake/scan?network=whatsapp` (or `signal`) to act as the phone.
-3. For Telegram, type any number that starts with `+`, then the code `12345`, then the password `fixture`.
-
-`docker compose down --volumes` in the same folder removes the box and its chats. `scripts/fake/bridge-box.ts` lists what else the phones can do.
-
-To see UP Comms inside another app, with working "Add to composer" and "New thread" buttons:
+The last command prints the box's key. The made-up `TELEGRAM_API_ID` only makes the box offer Telegram. Then start the pretend phones, which keep running:
 
 ```sh
-bun scripts/fake/host.ts http://localhost:8800   # http://127.0.0.1:8832
+FAKE_BRIDGE_TARGET=http://localhost:8821 bun ../scripts/fake/bridge-box.ts
 ```
+
+1. In UP Comms, open Settings and connect the box `http://localhost:8822` with that key.
+2. For WhatsApp or Signal, choose **Link**, then open `http://localhost:8822/fake/scan?network=whatsapp` (or `signal`) to act as the phone.
+3. For Telegram, choose **Link** and type any number that starts with `+`, then the code `12345`, then the password `fixture`.
+
+`docker compose down --volumes` in the same folder removes the box and its chats. `scripts/fake/bridge-box.ts` lists what else the phones can do.
 
 To try email sign-in, set `OWNER_EMAILS` in `.dev.vars`. Without `RESEND_API_KEY`, the code is printed where `bun run dev` runs.
 
