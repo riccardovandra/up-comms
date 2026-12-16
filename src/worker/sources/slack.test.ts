@@ -181,6 +181,17 @@ describe("unread", () => {
     expect((await unread(NORTH)).counts).toEqual({ [LEE]: 2, CS1FIXTUREGROUP: 1 });
   });
 
+  it("says that a user token's list only repeats counts, and a session's are live", async () => {
+    await unread(NORTH);
+    app.clock.now += 30_000;
+    slack.readElsewhere("north", LEE);
+    const listed = await list(NORTH);
+    expect(listed.unreadKnown).toBe(false);
+    expect(listed.conversations.find((one) => one.id === LEE)?.unreadCount).toBe(1);
+    expect(await unread(NORTH)).toEqual({ known: true, counts: { [GENERAL]: 2 } });
+    expect((await list(ATELIER)).unreadKnown).toBe(true);
+  });
+
   it("counts past the page that an open channel shows", async () => {
     for (let one = 0; one < 60; one++) slack.deliver("north", GENERAL);
     expect((await unread(NORTH)).counts[GENERAL]).toBe(62);

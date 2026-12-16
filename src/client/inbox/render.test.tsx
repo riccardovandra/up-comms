@@ -93,6 +93,16 @@ describe("the list", () => {
     expect(text(list([mail], "mail"))).toMatch(/Try again\. .*with t1/);
   });
 
+  it("shows a chat read elsewhere as read, in both views, while its list still has the old count", async () => {
+    const row = conversation("d1", { kind: "dm", unreadCount: 1 });
+    await answer(conversationsQuery("chat"), { ...lists([row]), unreadKnown: false });
+    expect(text(list([chat]))).toContain("Unread with d1");
+    await answer(unreadQuery("chat"), lists([]));
+    expect(text(list([chat]))).toMatch(/Recent with d1/);
+    expect(text(list([chat], "chat"))).toMatch(/Direct messages with d1/);
+    for (const view of [ALL_SOURCES, "chat"]) expect(text(list([chat], view))).not.toContain("Unread with");
+  });
+
   it("offers more in one account's own list", async () => {
     await answer(conversationsQuery("mail"), lists([conversation("t1")], "next"));
     await answer(unreadQuery("mail"), lists([]));

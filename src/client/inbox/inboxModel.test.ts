@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { CommsConversation, CommsSource } from "../../shared/comms.ts";
-import { mergeInbox, sourceGroups, sourceHints, sourceSections } from "./inboxModel.ts";
+import { ApiError } from "../api.ts";
+import { mergeInbox, missingIsRead, sourceGroups, sourceHints, sourceSections } from "./inboxModel.ts";
 
 const source = (id: string, kind: CommsSource["kind"], name = id): CommsSource => ({
   id,
@@ -56,6 +57,34 @@ describe("mergeInbox", () => {
     ]);
     expect(inbox.unread).toEqual([]);
     expect(inbox.recent.map((entry) => entry.source.id)).toEqual([gmail.id]);
+  });
+});
+
+describe("a conversation read elsewhere", () => {
+  const answer = (rows: ReadonlyArray<CommsConversation>, unreadKnown = true, nextCursor: string | null = null) =>
+    ({ conversations: rows, unreadKnown, nextCursor });
+  const stale = answer([conversation("D1", "2026-12-04T10:00:00.000Z", 1, "dm")], false);
+  const failed = new ApiError(503, "unavailable", "Try again.");
+
+  it("is read at once when the list only remembers counts and the unread answer is complete", () => {
+    const unread = { data: answer([]), error: null };
+    expect(missingIsRead(stale, unread)).toBe(true);
+    const inbox = mergeInbox([
+      { source: slack, listed: stale.conversations, unread: [], missingRead: true },
+    ]);
+    expect(inbox.unread).toEqual([]);
+    expect(inbox.recent.map((entry) => entry.conversation.unreadCount)).toEqual([0]);
+  });
+
+  it("keeps the list's count until every unread conversation is known", () => {
+    expect(missingIsRead(stale, { data: undefined, error: null })).toBe(false);
+    expect(missingIsRead(stale, { data: answer([]), error: failed })).toBe(false);
+    expect(missingIsRead(stale, { data: answer([], false), error: null })).toBe(false);
+    expect(missingIsRead(stale, { data: answer([], true, "next"), error: null })).toBe(false);
+  });
+
+  it("keeps live counts, as mail has", () => {
+    expect(missingIsRead(answer(stale.conversations), { data: answer([]), error: null })).toBe(false);
   });
 });
 

@@ -248,7 +248,8 @@ function slackAdapter(app: AppContext, config: SlackConfig, source: CommsSource)
       return {
         conversations: all.slice(end - LIST_PAGE, end),
         nextCursor: end < all.length ? String(end) : null,
-        unreadKnown: snapshot.unreadKnown,
+        // A user token's counts are from the last `unread`, which may be running right now.
+        unreadKnown: config.kind === "session" && snapshot.unreadKnown,
       };
     },
 
