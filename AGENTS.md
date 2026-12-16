@@ -6,6 +6,7 @@ One inbox for mail and chat, for people and agents, on Cloudflare Workers and D1
 
 - `bun install --frozen-lockfile`: install. New dependencies need the owner's approval; `bunfig.toml` refuses packages younger than 7 days.
 - `bun run dev`: build, apply local D1 migrations, start `wrangler dev` on :8800. Run `bun run build` again after client changes.
+- `bun scripts/fake/host.ts [app url]`: a page on 127.0.0.1:8832 that frames the app and answers its hand-offs, as T3 Code does.
 - `bun run fake:google`: the pretend Google for local work, on :8801. `scripts/fake/google.ts` lists its controls.
 - `bun run test`, `bun run typecheck`, `bun run build`.
 - `bun run deploy`: build, apply remote D1 migrations, deploy. Needs a POSIX shell.
@@ -18,6 +19,7 @@ One inbox for mail and chat, for people and agents, on Cloudflare Workers and D1
 - `src/worker/sources/types.ts`: the source interface. Every network is a `NetworkModule`, and each connected account a `SourceAdapter`. `gmail.ts` is the worked example.
 - `src/worker/accounts.ts` and `vault.ts`: connected accounts and their sealed credentials, shared by every network.
 - `src/worker/routes.ts`: every `/api` route. A module exports its own list of `ApiRoute`; the router checks the session and the request's origin first.
+- `src/worker/mcp/`: `/mcp` for agents. `tools.ts` holds the tools, `tokens.ts` the API tokens, `actions.ts` the record of what agents did.
 - `src/client/inbox/`, `src/client/settings/networks/`: the inbox, and one settings section per network.
 - `bridge-box/`: the server behind WhatsApp, Signal and Telegram. `src/worker/sources/matrix/` reads it, `src/worker/live/` watches it while a tab is open.
 - `src/worker/testing/harness.ts`: the whole API over the real migrations and the fake Google, for tests.
@@ -35,6 +37,7 @@ Networks and features not built yet are stubs with an `OWNER` comment that says 
 - No message content in D1, logs or error text. D1 holds sign-in, accounts and encrypted tokens. An adapter throws `SourceError` with our own words, never a service's answer.
 - One slow or failing account never blocks or blanks the others. Call adapters through `callSource`, each on its own.
 - Never retry a send whose outcome is unknown.
+- `/mcp` takes a bearer token and never the session cookie; `/api` the other way round. Tools that others can notice need "can send" and go through `act` in `tools.ts`, which records them first.
 - A 401 means the owner's own session ended and signs the app out. Problems with an account answer with another status (`src/worker/sources/routes.ts`).
 - Mail HTML is hostile. Only `src/client/inbox/mailHtml.ts` may turn it into a document, and only the sandboxed frame in `MailHtml.tsx` may show it. Never add `allow-scripts` there.
 - Wire values of the embed protocol never change: message types, field names, feature names and targets. The host app ships separately and matches them exactly. `src/shared/embedWire.test.ts` pins them: fix the code, not the test. New optional fields are fine.
