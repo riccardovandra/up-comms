@@ -143,9 +143,11 @@ To work on UP Comms without a phone, see `scripts/fake/bridge-rooms.ts` and `scr
 
 For the maintainer, once this repository is public. It gives the README its "Deploy on Railway" button. Not done or tested yet.
 
-1. In this folder, start a new box to copy from. **Never use one that is linked to a phone.**
+1. Start a new box to copy from, in a new clone, so the folder of your own box stays connected to it. **Never use a box that is linked to a phone.**
 
    ```sh
+   git clone https://github.com/riccardovandra/up-comms up-comms-template
+   cd up-comms-template/bridge-box
    railway init --name up-comms-template
    bun railway.ts
    railway templates create
