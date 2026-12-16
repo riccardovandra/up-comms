@@ -1,7 +1,7 @@
 /**
  * The frame's side of the embed protocol (`src/shared/embed.ts`). It answers
  * `hello` with `location`, follows `navigate` and `theme`, and passes every
- * other message on, which is how S3 hears `sent-to-agent`.
+ * other message on, which is how `SendToAgent.tsx` hears `sent-to-agent`.
  */
 import { useSyncExternalStore } from "react";
 

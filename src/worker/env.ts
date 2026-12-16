@@ -4,7 +4,7 @@ import type { GmailEnv } from "./sources/gmail/env.ts";
 import type { MatrixEnv } from "./sources/matrix.ts";
 import type { SlackEnv } from "./sources/slack.ts";
 
-/** Each slice adds its own bindings, vars and secrets in its own file. */
+/** Each network and feature declares its own bindings, vars and secrets in its own file. */
 export interface Env extends CoreEnv, GmailEnv, SlackEnv, MatrixEnv, LiveEnv, McpEnv {}
 
 interface CoreEnv {

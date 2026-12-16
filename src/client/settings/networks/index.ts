@@ -1,7 +1,6 @@
 /**
- * Every network's settings section, in the order the page shows them. All v1
- * networks are here already: a slice fills in its own file and does not edit
- * this one.
+ * Every network's settings section, in the order the page shows them. A new
+ * network lists its own here.
  */
 import type { ComponentType } from "react";
 
