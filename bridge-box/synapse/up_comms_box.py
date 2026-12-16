@@ -13,7 +13,7 @@ import json
 import logging
 import re
 from io import BytesIO
-from urllib.parse import quote, urlencode
+from urllib.parse import quote, unquote, urlencode
 
 from twisted.internet import reactor
 from twisted.web.http_headers import Headers
@@ -101,8 +101,8 @@ class Gateway(DirectServeJsonResource):
             not rest.startswith("bridges/")
             or bridge is None
             # A path that decodes to another one could reach a call not listed.
-            or "%2f" in call.lower()
-            or ".." in call
+            or unquote(call).count("/") != call.count("/")
+            or ".." in unquote(call)
             or not any(
                 method == allowed and pattern.fullmatch(call)
                 for allowed, pattern in ALLOWED

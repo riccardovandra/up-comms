@@ -32,11 +32,15 @@ export class LiveRoom implements DurableObject {
     const feed = this.#feed;
     const { 0: client, 1: server } = new WebSocketPair();
     server.accept();
-    const expiry = setTimeout(() => server.close(1000, "connect again"), SOCKET_LIFE_MS);
     const gone = () => {
       clearTimeout(expiry);
       feed.remove(server);
     };
+    const expiry = setTimeout(() => {
+      // Not left to the tab's answer: it may be gone without a word.
+      gone();
+      server.close(1000, "connect again");
+    }, SOCKET_LIFE_MS);
     server.addEventListener("close", () => {
       gone();
       try {
