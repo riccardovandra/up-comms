@@ -87,6 +87,16 @@ describe("the list", () => {
     expect(shown).toContain("with t1");
   });
 
+  it("says when an account can be read but gets nothing new", async () => {
+    const ended = source("chat", "whatsapp", { name: "WhatsApp", status: "needs_sign_in" });
+    await answer(conversationsQuery("chat"), lists([conversation("t1")]));
+    for (const view of [ALL_SOURCES, "chat"]) {
+      const shown = text(list([ended], view));
+      expect(shown).toContain("WhatsApp is no longer connected, so nothing new arrives. Reconnect");
+      expect(shown).toContain("with t1");
+    }
+  });
+
   it("keeps rows on screen when reading them again fails", async () => {
     await answer(conversationsQuery("mail"), lists([conversation("t1")]));
     await answer(conversationsQuery("mail"), new ApiError(503, "unavailable", "Try again."));

@@ -115,6 +115,7 @@ input:focus, textarea:focus { border-color: var(--ring); box-shadow: 0 0 0 3px c
 .msg p { margin-top: 2px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 .msg a, .mention { color: var(--info-fg); }
 .mention { font-weight: 500; }
+.msg .picture { display: block; margin-top: 4px; max-width: min(100%, 320px); max-height: 320px; width: auto; height: auto; object-fit: contain; border: 1px solid var(--border); border-radius: 6px; }
 .msg .quoted { margin-top: 4px; padding-left: 8px; border-left: 2px solid var(--border); color: var(--muted-fg); }
 .link { border: 0; background: none; padding: 0; color: var(--info-fg); font-size: 11px; }
 .link:hover { text-decoration: underline; }
@@ -169,6 +170,11 @@ input:focus, textarea:focus { border-color: var(--ring); box-shadow: 0 0 0 3px c
 .account b { font-weight: 500; }
 .connect { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .missing ul { margin-top: 4px; padding-left: 18px; }
+.narrow { max-width: 320px; }
+.caution { padding: 8px 12px; border: 1px solid color-mix(in srgb, var(--destructive) 40%, transparent); border-radius: 8px; }
+.link-panel { flex: 1 1 100%; display: flex; flex-direction: column; gap: 10px; }
+.qr { width: min(100%, 280px); border-radius: 6px; }
+.pairing { font-size: 20px; font-weight: 600; letter-spacing: .12em; user-select: all; }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
 .copy { display: flex; gap: 8px; align-items: center; }
 .copy code { flex: 1; min-width: 0; overflow-wrap: anywhere; padding: 5px 9px; border: 1px solid var(--border); border-radius: 6px; background: var(--field); }
