@@ -3,8 +3,10 @@ import { useCallback, useEffect, useState } from "react";
 import type { Me } from "../shared/account.ts";
 import { api, ApiError, setSignedOutHandler } from "./api.ts";
 import { useEmbedHost } from "./embedBridge.ts";
+import { useFocusMode } from "./focus.ts";
 import { Inbox } from "./inbox/Inbox.tsx";
 import { clearUnsent } from "./inbox/ReplyBox.tsx";
+import { FocusPage } from "./pages/FocusPage.tsx";
 import { LoginPage } from "./pages/LoginPage.tsx";
 import { clearQueries } from "./query.ts";
 import { parseRoute, usePathname } from "./router.ts";
@@ -83,6 +85,7 @@ export function App() {
 
 function Pages(props: { readonly me: Me; readonly onSignOut: () => void }) {
   const route = parseRoute(usePathname());
+  if (useFocusMode()) return <FocusPage />;
   return route.name === "settings" ? (
     <SettingsPage {...props} />
   ) : (
