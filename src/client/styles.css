@@ -169,6 +169,8 @@ input:focus, textarea:focus { border-color: var(--ring); box-shadow: 0 0 0 3px c
 .account b { font-weight: 500; }
 .connect { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .missing ul { margin-top: 4px; padding-left: 18px; }
+.settings-section p > a, .steps a { color: var(--info-fg); }
+.steps { padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
 .copy { display: flex; gap: 8px; align-items: center; }
 .copy code { flex: 1; min-width: 0; overflow-wrap: anywhere; padding: 5px 9px; border: 1px solid var(--border); border-radius: 6px; background: var(--field); }

@@ -7,6 +7,7 @@ import { ALL_SOURCES, inboxPath, navigate, type OpenConversation } from "../rout
 import { useLiveRefresh } from "../useLiveRefresh.ts";
 import { ConversationList } from "./ConversationList.tsx";
 import { EmptyState, ListSkeleton } from "./ConversationRow.tsx";
+import { missingIsRead } from "./inboxModel.ts";
 import {
   conversationsQuery,
   messagesQuery,
@@ -22,13 +23,14 @@ const openKey = (open: OpenConversation) =>
 
 /** The open conversation's row as the lists have it now. The list pane loads and watches them. */
 function listedRow(open: OpenConversation): CommsConversation | null {
-  for (const { key } of [unreadQuery(open.sourceId), conversationsQuery(open.sourceId)]) {
-    const row = readQuery<CommsConversationsResult>(key).data?.conversations.find(
-      (conversation) => conversation.id === open.conversationId,
-    );
-    if (row) return row;
-  }
-  return null;
+  const listed = readQuery<CommsConversationsResult>(conversationsQuery(open.sourceId).key).data;
+  const unread = readQuery<CommsConversationsResult>(unreadQuery(open.sourceId).key);
+  const rowIn = (answer: CommsConversationsResult | undefined) =>
+    answer?.conversations.find((conversation) => conversation.id === open.conversationId);
+  const counted = rowIn(unread.data);
+  if (counted) return counted;
+  const row = rowIn(listed);
+  return row && missingIsRead(listed, unread) ? { ...row, unreadCount: 0 } : (row ?? null);
 }
 
 export function Inbox(props: { readonly view: string; readonly open: OpenConversation | null }) {
@@ -100,7 +102,7 @@ export function Inbox(props: { readonly view: string; readonly open: OpenConvers
           }
         >
           {state.data.errors[0]?.message ??
-            "Connect a Gmail account in Settings to read and answer your mail here."}
+            "Connect an account in Settings to read and answer your mail and chat here."}
         </EmptyState>
       </div>
     );

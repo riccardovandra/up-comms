@@ -2,22 +2,40 @@
 import {
   COMMS_KIND_LABELS,
   type CommsConversation,
+  type CommsConversationsResult,
   type CommsSource,
   type CommsSourceKind,
 } from "../../shared/comms.ts";
+import type { QueryState } from "../query.ts";
+
+/**
+ * Whether a listed conversation that the unread answer leaves out has been read.
+ * Only for a list whose own counts are not live, and once every unread
+ * conversation is known: until then, what the list remembers is the best there is.
+ */
+export const missingIsRead = (
+  listed: CommsConversationsResult | undefined,
+  unread: Pick<QueryState<CommsConversationsResult>, "data" | "error"> | undefined,
+): boolean =>
+  listed?.unreadKnown === false &&
+  !unread?.error &&
+  unread?.data?.unreadKnown === true &&
+  unread.data.nextCursor === null;
 
 /** Unread counts onto the listed conversations, plus unread ones the list left out. */
 export function withUnreadCounts(
   listed: ReadonlyArray<CommsConversation>,
   unread: ReadonlyArray<CommsConversation>,
+  missingRead = false,
 ): Array<CommsConversation> {
   const unreadById = new Map(unread.map((conversation) => [conversation.id, conversation]));
   const merged = listed.map((conversation) => {
     const counted = unreadById.get(conversation.id);
     unreadById.delete(conversation.id);
-    return counted
-      ? { ...conversation, unreadCount: counted.unreadCount, lastActivity: counted.lastActivity }
-      : conversation;
+    if (counted) {
+      return { ...conversation, unreadCount: counted.unreadCount, lastActivity: counted.lastActivity };
+    }
+    return missingRead ? { ...conversation, unreadCount: 0 } : conversation;
   });
   return [...merged, ...unreadById.values()];
 }
@@ -27,6 +45,8 @@ export interface InboxFeed {
   /** Null until the source answers. */
   readonly listed: ReadonlyArray<CommsConversation> | null;
   readonly unread: ReadonlyArray<CommsConversation> | null;
+  /** See `missingIsRead`. */
+  readonly missingRead?: boolean;
 }
 
 export interface InboxEntry {
@@ -50,7 +70,7 @@ const byLatest = (a: CommsConversation, b: CommsConversation) =>
  */
 export function mergeInbox(feeds: ReadonlyArray<InboxFeed>): Inbox {
   const entries = feeds.flatMap((feed) =>
-    withUnreadCounts(feed.listed ?? [], feed.unread ?? []).map(
+    withUnreadCounts(feed.listed ?? [], feed.unread ?? [], feed.missingRead).map(
       (conversation): InboxEntry => ({ source: feed.source, conversation }),
     ),
   );

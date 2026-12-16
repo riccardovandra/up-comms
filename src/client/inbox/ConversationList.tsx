@@ -15,6 +15,7 @@ import { ConversationRow, ListSkeleton } from "./ConversationRow.tsx";
 import {
   matchesFilter,
   mergeInbox,
+  missingIsRead,
   sourceHints,
   sourceSections,
   withUnreadCounts,
@@ -128,6 +129,7 @@ function EveryInbox(props: BodyProps) {
       source,
       listed: listed[at]?.data?.conversations ?? null,
       unread: unread.get(source.id)?.data?.conversations ?? null,
+      missingRead: missingIsRead(listed[at]?.data, unread.get(source.id)),
     })),
   );
   const sections = [
@@ -175,6 +177,7 @@ function OneInbox(props: BodyProps & { readonly source: CommsSource }) {
   const conversations = withUnreadCounts(
     listed.data?.conversations ?? [],
     unread?.data?.conversations ?? [],
+    missingIsRead(listed.data, unread),
   ).filter((conversation) => matchesFilter(conversation, filter));
   const sections = sourceSections(conversations);
   const error = listed.error ?? unread?.error;
