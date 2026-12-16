@@ -70,7 +70,14 @@ export function ChatMessage(
   const replies = message.replyCount ?? 0;
   return (
     <article className="msg">
-      <div className="toolbar">{props.actions}</div>
+      <div className="toolbar">
+        {onOpenThread ? (
+          <button type="button" onClick={() => onOpenThread(message.threadId ?? message.id)}>
+            Reply in thread
+          </button>
+        ) : null}
+        {props.actions}
+      </div>
       <Who message={message} now={props.now} />
       <MessageText parts={splitCommsText(message.text)} />
       {message.image ? <Picture image={message.image} /> : null}

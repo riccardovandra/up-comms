@@ -2,7 +2,7 @@
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/riccardovandra/up-comms)
 
-One inbox for your mail and chat, on your own Cloudflare account. One Cloudflare Worker serves the web app and its API. Today it connects Gmail. Slack, WhatsApp, Telegram, Signal and tools for agents are planned.
+One inbox for your mail and chat, on your own Cloudflare account. One Cloudflare Worker serves the web app and its API. Today it connects Gmail and Slack. WhatsApp, Telegram, Signal and tools for agents are planned.
 
 - Every account in one list, unread first, or one account at a time.
 - Read a thread, reply, reply all, save a draft, search.
@@ -58,6 +58,70 @@ Google needs to know your app, so you create an OAuth client for it once. This f
 
 UP Comms asks for `gmail.modify`: read, send, save drafts and mark as read. It never deletes mail.
 
+## Connect Slack
+
+A workspace is connected by one or two secrets on your Worker. Choose a short name for it, such as `ACME`, and use it at the end of each secret's name. Letters, digits and `_` work. For more workspaces, add more names.
+
+| Token | Secrets | How long it lasts |
+| --- | --- | --- |
+| User token of a Slack app (`xoxp-`) | `SLACK_TOKEN_ACME` | Until you remove the app |
+| Browser session (`xoxc-`) with its cookie (`xoxd-`) | `SLACK_TOKEN_ACME` and `SLACK_COOKIE_ACME` | Until you sign out of Slack in that browser |
+
+```sh
+bunx wrangler secret put SLACK_TOKEN_ACME
+bunx wrangler secret put SLACK_COOKIE_ACME   # only for a browser session
+```
+
+You can also add them in the Worker's settings in Cloudflare, as secrets. Then open Settings in UP Comms: each workspace shows its name once Slack accepts the token. Keep the short name when you replace a token: links hold it.
+
+**When a token ends**, the workspace shows "Needs a new token" and names the secret. Set that secret again, and the workspace comes back on its own.
+
+### User token
+
+1. At [api.slack.com/apps](https://api.slack.com/apps), choose **Create New App**, then **From a manifest**, pick the workspace and paste this:
+
+   ```json
+   {
+     "display_information": { "name": "UP Comms" },
+     "oauth_config": {
+       "scopes": {
+         "user": [
+           "channels:history", "channels:read", "channels:write",
+           "groups:history", "groups:read", "groups:write",
+           "im:history", "im:read", "im:write",
+           "mpim:history", "mpim:read", "mpim:write",
+           "chat:write", "search:read", "users:read", "usergroups:read"
+         ]
+       }
+     }
+   }
+   ```
+
+2. Choose **Install to Workspace**. Some workspaces ask an admin to approve it.
+3. Under **OAuth & Permissions**, copy the **User OAuth Token**. It starts with `xoxp-`.
+
+The `:write` permissions other than `chat:write` are for marking as read. Without `search:read`, search finds conversations by name only, and unread messages take a few minutes to show. A bot token (`xoxb-`) does not work, since a bot has no unread messages of yours.
+
+The manifest follows Slack's documentation. UP Comms was tested with a user token of an app that already existed.
+
+### Browser session
+
+**This is unofficial.** It uses the token your own browser uses. That may break Slack's terms or your employer's rules, and anyone who has the token and cookie can act as you in Slack. Ask first if the workspace is not yours.
+
+1. Sign in to the workspace at [app.slack.com](https://app.slack.com) in a browser, and open the developer tools.
+2. In the **Network** tab, filter by `api/` and open any request to Slack. In its form data, copy the `token`. It starts with `xoxc-`.
+3. In the **Application** tab (**Storage** in Firefox), under **Cookies**, copy the value of the cookie named `d`. It starts with `xoxd-`.
+
+Then close the tab without signing out. UP Comms uses the session from Cloudflare's network, not from your computer. Slack can notice that, tell a workspace's admins, or end the session.
+
+### What to expect
+
+- Unread counts: a browser session gives exact ones for every channel at once, and leaves out channels you muted. Slack does not give a user token those. UP Comms finds new messages with a search over your conversations, and looks at the rest a few at a time, so older unread messages can take a few minutes to show the first time. Muted channels are counted, and counts stop at 100.
+- Replies in threads do not make a channel unread.
+- Files are named and linked, not downloaded.
+- The inbox asks Slack again every 30 seconds while its tab is visible. When Slack limits requests, it waits as long as Slack says.
+- The database keeps the names of people and channels and how far you have read, never a message.
+
 ## Settings
 
 Set these in the Worker's settings in Cloudflare. Deploys keep them. In Settings, the app shows which ones Gmail still needs.
@@ -68,6 +132,8 @@ Set these in the Worker's settings in Cloudflare. Deploys keep them. In Settings
 | `ENCRYPTION_KEY` | secret | Encrypts the sign-ins of your accounts. 32 or more characters. |
 | `GOOGLE_CLIENT_ID` | variable | Your Google OAuth client. |
 | `GOOGLE_CLIENT_SECRET` | secret | The same client's secret. |
+| `SLACK_TOKEN_<NAME>` | secret | A Slack workspace. One for each, see [Connect Slack](#connect-slack). |
+| `SLACK_COOKIE_<NAME>` | secret | The same workspace's cookie, when its token is a browser session's. |
 | `PUBLIC_ORIGIN` | variable | Where the app is, such as `https://comms.example.com`. Set it with a custom domain. Unset, the app uses the address you opened. |
 | `OWNER_EMAILS` | variable | Addresses, separated by commas, that sign in by email code. |
 | `EMAIL_FROM` | variable | Sender of those codes, such as `UP Comms <comms@example.com>`, with its domain verified in [Resend](https://resend.com/domains). |
@@ -101,6 +167,14 @@ bun run fake:google              # http://localhost:8801
 ```
 
 It has three accounts of invented mail and checks what Google checks: the client, the redirect URL and PKCE. Open it in a browser to make an account slow, failing or signed out, to deliver a new message, and to see what was sent. Everything is in memory, so restarting it signs every account out.
+
+The fake Slack server works the same way, with its own lines in `.dev.vars`:
+
+```sh
+bun scripts/fake/slack.ts        # http://localhost:8811
+```
+
+It has two invented workspaces, one for each kind of token, with many channels. Open it in a browser to make one slow, failing, limited or signed out, to deliver a message, and to see what was sent and marked read. After "expire the token", change `1` to `2` in that workspace's values, as you would replace a secret, and restart the app.
 
 For email sign-in, set `OWNER_EMAILS` in `.dev.vars`. On localhost, without `RESEND_API_KEY`, the code is printed in the console.
 

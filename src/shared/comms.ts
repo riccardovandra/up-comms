@@ -82,7 +82,10 @@ export interface CommsConversationsResult {
   /** Newest first. */
   readonly conversations: ReadonlyArray<CommsConversation>;
   readonly nextCursor: string | null;
-  /** False when the counts are not real, so the UI does not show "nothing unread". */
+  /**
+   * False when the counts are not real, so the UI does not show "nothing unread",
+   * or when a list only repeats the last known ones: the unread answer has the real ones.
+   */
   readonly unreadKnown: boolean;
 }
 

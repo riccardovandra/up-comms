@@ -515,7 +515,7 @@ function Box(props: { readonly box: BridgeBox }) {
                     className="link"
                     onClick={() => void loadQuery(statusQuery, { force: true })}
                   >
-                    Try again
+                    Check again
                   </button>
                 )}
               </span>
