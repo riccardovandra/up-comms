@@ -100,7 +100,7 @@ export function Inbox(props: { readonly view: string; readonly open: OpenConvers
           }
         >
           {state.data.errors[0]?.message ??
-            "Connect a Gmail account in Settings to read and answer your mail here."}
+            "Connect an account in Settings to read and answer your mail and chat here."}
         </EmptyState>
       </div>
     );
