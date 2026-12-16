@@ -9,3 +9,9 @@ ENCRYPTION_KEY=
 # GOOGLE_ACCOUNTS_URL=http://localhost:8801
 # GOOGLE_OAUTH_URL=http://localhost:8801
 # GOOGLE_GMAIL_URL=http://localhost:8801
+
+# Slack against the local fake Slack server (`bun scripts/fake/slack.ts`). Uncomment for local development only:
+# SLACK_API_URL=http://localhost:8811/api
+# SLACK_TOKEN_NORTH=xoxp-north1
+# SLACK_TOKEN_ATELIER=xoxc-atelier1
+# SLACK_COOKIE_ATELIER=xoxd-atelier1/+
