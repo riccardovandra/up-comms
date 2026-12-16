@@ -1,0 +1,52 @@
+{
+  "name": "up-comms",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite build && wrangler d1 migrations apply DB --local && wrangler dev --port 8800",
+    "fake:google": "bun scripts/fake/google.ts",
+    "build": "vite build",
+    "deploy": "vite build && sh scripts/deploy.sh",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.worker.json"
+  },
+  "dependencies": {
+    "dompurify": "3.4.16",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "4.20260604.1",
+    "@types/node": "24.12.4",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.1.2",
+    "typescript": "7.0.2",
+    "vite": "8.3.5",
+    "vitest": "5.0.5",
+    "wrangler": "4.152.0"
+  },
+  "trustedDependencies": [
+    "esbuild",
+    "workerd"
+  ],
+  "cloudflare": {
+    "bindings": {
+      "ADMIN_PASSWORD": {
+        "description": "Password for signing in. Use 12 or more characters. Leave it empty to turn password sign-in off."
+      },
+      "ENCRYPTION_KEY": {
+        "description": "Encrypts the tokens of the accounts you connect. Use a random value of 32 or more characters, for example from `openssl rand -base64 32`. Keep a copy: changing it signs every connected account out."
+      },
+      "GOOGLE_CLIENT_ID": {
+        "description": "Optional, not needed to deploy. Client ID of your Google OAuth client, for Gmail. Set it later in the Worker's settings, with the `GOOGLE_CLIENT_SECRET` secret. The README has the steps."
+      },
+      "OWNER_EMAILS": {
+        "description": "Optional, not needed to deploy. Comma-separated email addresses that sign in by email code. Set it later in the Worker's settings."
+      },
+      "EMAIL_FROM": {
+        "description": "Optional, not needed to deploy. Sender of sign-in codes, such as `UP Comms <comms@example.com>`, with its domain verified in [Resend](https://resend.com/domains). Set it later in the Worker's settings, with the `RESEND_API_KEY` secret."
+      }
+    }
+  }
+}
