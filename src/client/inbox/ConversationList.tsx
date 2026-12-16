@@ -8,6 +8,7 @@ import {
   type CommsSource,
 } from "../../shared/comms.ts";
 import type { ApiError } from "../api.ts";
+import { setFocusMode } from "../focus.ts";
 import { Icon } from "../icons.tsx";
 import { useQueries, type QueryState } from "../query.ts";
 import { ALL_SOURCES, navigate, type OpenConversation } from "../router.ts";
@@ -79,6 +80,15 @@ export function ConversationList(props: ListProps) {
           onClick={() => shown.forEach((source) => refreshLists(source.id, true))}
         >
           <Icon name="refresh" className={refreshing ? "spin" : ""} />
+        </button>
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label="Turn on focus mode"
+          title="Focus mode: hide everything"
+          onClick={() => setFocusMode(true)}
+        >
+          <Icon name="focus" />
         </button>
         <button
           type="button"

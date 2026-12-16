@@ -224,6 +224,10 @@ Your chats are stored on the box, readable by whoever controls it. The Worker's 
 
 New messages show within a second or so while the app is open.
 
+## Focus mode
+
+The crossed-out eye above the list hides everything: conversations, names and unread counts, until you choose **Turn off focus mode**. It survives a reload and covers every tab of the same browser. Another browser or device, and the app inside T3 Code, each have their own switch. Agents keep working while it is on.
+
 ## Connect agents
 
 An agent is an AI assistant that can use tools, such as Claude Code. It reads, searches and drafts in your inbox through the [Model Context Protocol](https://modelcontextprotocol.io) (MCP), the usual way to give agents tools. Each agent gets a token you make for it.
