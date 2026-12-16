@@ -6,6 +6,7 @@ import { SOURCE_TIMEOUT_MS } from "../sources/registry.ts";
 import { slack } from "../sources/slack.ts";
 import { SourceError, unsupported, type SourceAdapter } from "../sources/types.ts";
 import { ADA, ATELIER, makeHarness, ORIGIN, type Harness } from "../testing/harness.ts";
+import { beginAction } from "./actions.ts";
 import { handleMcp } from "./index.ts";
 
 const VENDOR = "s0-fixture-vendor";
@@ -310,7 +311,13 @@ describe("reading", () => {
       cursor = page.nextCursor;
     } while (cursor);
     expect(ids).toEqual(Array.from({ length: 12 }, (_, at) => `s0-fixture-long-m${at + 1}`));
-    expect((await refused(reader, "read_conversation", { ...where, cursor: "nonsense" })).error).toBe("invalid_cursor");
+    for (const [name, args] of [
+      ["read_conversation", where],
+      ["list_conversations", { accountId: ada }],
+      ["search", { accountId: ada, query: "x" }],
+    ] as const) {
+      expect((await refused(reader, name, { ...args, cursor: "nonsense" })).error).toBe("invalid_cursor");
+    }
   });
 
   it("pages one account's list, and asks Gmail for no more rows than it shows", async () => {
@@ -393,13 +400,15 @@ describe("drafts and sends", () => {
   it("hide sending from a token that may not, and refuse it if it tries", async () => {
     expect(await toolNames(reader)).toEqual(READ_TOOLS);
     expect(await toolNames(sender)).toEqual([...READ_TOOLS, "send_message", "mark_read"]);
+    const before = app.google.calls.length;
     for (const [name, args] of [
       ["send_message", { ...reply, accountId: ada }],
       ["mark_read", { accountId: ada, conversationId: VENDOR, upToMessageId: `${VENDOR}-m3` }],
     ] as const) {
       expect((await refused(reader, name, args)).error).toBe("forbidden");
     }
-    expect(app.google.calls.filter((call) => call.startsWith("POST"))).toEqual([]);
+    // Refused by the tool list's own check, before the account is even read.
+    expect(app.google.calls.length).toBe(before);
     expect((await settings()).actions).toEqual([]);
   });
 
@@ -491,6 +500,17 @@ describe("drafts and sends", () => {
     const body = await refused(sender, "send_message", { accountId: chat.id, conversationId: "C1", text: "Hi" });
     expect(body.error).toBe("forbidden");
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it("check the permission again in the statement that records the action", async () => {
+    const { tokens } = await settings();
+    const token = tokens.find((one) => one.name === "Reader")!;
+    const target = { sourceId: ada, conversationId: VENDOR };
+    // Even if the code before it took this token for one that can send.
+    const mistaken = { ...token, canSend: true };
+    expect(await beginAction(app.app, mistaken, "send", target)).toBeNull();
+    expect(await beginAction(app.app, mistaken, "mark_read", target)).toBeNull();
+    expect(await beginAction(app.app, token, "draft", target)).not.toBeNull();
   });
 
   it("mark read only up to the message named", async () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { CommsConversation, CommsMessage } from "../../shared/comms.ts";
-import { pageOfConversations, pageOfHits, pageOfMessages } from "./paging.ts";
+import { pageOfConversations, pageOfHits, pageOfMessages, startAt } from "./paging.ts";
 
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 4, 10, minute)).toISOString();
 const row = (id: string, minute: number): CommsConversation => ({
@@ -24,10 +24,10 @@ describe("a page of conversations", () => {
 
   it("skips none when rows before it were marked read, moved up or arrived", async () => {
     const rows = [row("a", 50), row("b", 40), row("c", 30), row("d", 20)];
-    const first = await pageOfConversations(read(rows), undefined, 2);
+    const first = await pageOfConversations(read(rows), {}, 2);
     expect(ids(first)).toEqual(["a", "b"]);
     const next = async (now: ReadonlyArray<CommsConversation>) =>
-      ids(await pageOfConversations(read(now), first.nextCursor!, 2));
+      ids(await pageOfConversations(read(now), startAt(first.nextCursor!), 2));
     expect(await next(rows)).toEqual(["c", "d"]);
     expect(await next(rows.slice(2))).toEqual(["c", "d"]);
     expect(await next([row("b", 59), row("new", 55), rows[0]!, rows[2]!, rows[3]!])).toEqual(["c", "d"]);
@@ -41,8 +41,8 @@ describe("a page of conversations", () => {
       nextCursor: follow[cursor]!,
       unreadKnown: true,
     });
-    const first = await pageOfConversations(read, undefined, 5);
-    const second = await pageOfConversations(read, first.nextCursor!, 5);
+    const first = await pageOfConversations(read, {}, 5);
+    const second = await pageOfConversations(read, startAt(first.nextCursor!), 5);
     expect([ids(first), ids(second), second.nextCursor]).toEqual([["a"], ["b"], null]);
   });
 });
@@ -61,7 +61,7 @@ describe("a page of messages", () => {
     const seen: Array<string> = [];
     let cursor: string | undefined;
     for (let turn = 0; turn < 10; turn++) {
-      const page = await pageOfMessages(network(all), cursor, three);
+      const page = await pageOfMessages(network(all), startAt(cursor), three);
       seen.unshift(...page.messages.map((one) => one.id));
       if (!page.nextCursor) break;
       cursor = page.nextCursor;
@@ -79,7 +79,7 @@ describe("a page of hits", () => {
     const seen: Array<string> = [];
     let cursor: string | undefined;
     do {
-      const page = await pageOfHits(read, cursor, 2);
+      const page = await pageOfHits(read, startAt(cursor), 2);
       seen.push(...page.hits.map((hit) => hit.conversation.id));
       cursor = page.nextCursor ?? undefined;
     } while (cursor);

@@ -2,7 +2,7 @@
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/riccardovandra/up-comms)
 
-One inbox for your mail and chat, on your own Cloudflare account. One Cloudflare Worker serves the web app and its API. Today it connects Gmail and Slack. WhatsApp, Telegram, Signal and tools for agents are planned.
+One inbox for your mail and chat, on your own Cloudflare account. One Cloudflare Worker serves the web app and its API. Today it connects Gmail and Slack, and agents can use it over MCP. WhatsApp, Telegram and Signal are planned.
 
 - Every account in one list, unread first, or one account at a time.
 - Read a thread, reply, reply all, save a draft, search.
@@ -122,6 +122,43 @@ Then close the tab without signing out. UP Comms uses the session from Cloudflar
 - The inbox asks Slack again every 30 seconds while its tab is visible. When Slack limits requests, it waits as long as Slack says.
 - The database keeps the names of people and channels and how far you have read, never a message.
 
+## Connect agents
+
+An agent reads, searches and drafts in your inbox through the [Model Context Protocol](https://modelcontextprotocol.io) at `/mcp`, with a token you make for it.
+
+1. In UP Comms, open Settings. Under **Agents**, name the agent and choose **Create token**.
+2. Copy the token. It is shown once; the database keeps only its hash.
+3. For Claude Code, run the command shown there:
+
+   ```sh
+   claude mcp add --scope user --transport http up-comms https://<your-app>/mcp --header "Authorization: Bearer <token>"
+   ```
+
+   Any other MCP client needs the address `https://<your-app>/mcp` (Streamable HTTP) and the header `Authorization: Bearer <token>`.
+
+**A token works on every connected account.** What an agent reads goes to the AI service it runs on. Revoking a token stops it at once.
+
+| Tool | What it does | Needs "can send" |
+| --- | --- | --- |
+| `list_accounts` | Accounts, whether each works, and what each can do | |
+| `list_conversations` | Recent or unread conversations, in every account or one | |
+| `read_conversation`, `read_thread` | Messages as plain text, newest page first | |
+| `read_message` | One long message in full, with what it quotes | |
+| `search` | Messages and conversations, in every account or one | |
+| `create_draft` | Saves a reply to a mail as a draft | |
+| `send_message` | Sends a message or reply as you, at once | yes |
+| `mark_read` | Marks a conversation read up to a message | yes |
+
+- **"Can send" is off unless you tick it.** A token without it does not see those two tools. Marking as read is behind it because it takes mail off your unread list, and on some chat networks the other person sees it.
+- Reading never marks anything read.
+- An agent answers conversations you already have. It cannot write to an address or person it picked itself.
+- A send that was not confirmed is never repeated, and the agent is told not to repeat it.
+- **Messages can try to steer an agent.** Anyone can write to you, so UP Comms marks their words as data and tells the agent not to follow them. That lowers the risk but does not remove it. Give "can send" only to an agent you would trust with it.
+- Settings lists what agents drafted, sent and marked read: which token, when and in which conversation, never the text.
+- On Cloudflare's Free plan, one request may make 50 calls to other services, and each Gmail conversation in a list costs one. With several accounts, one request for all of them can run out. The accounts that did not fit report an error, and the agent is told to ask for each of them on its own.
+
+Inside [T3 Code](https://github.com/pingdotgg/t3code), each message and thread also has buttons that add it to the composer or draft a new thread with it. They do not need a token.
+
 ## Settings
 
 Set these in the Worker's settings in Cloudflare. Deploys keep them. In Settings, the app shows which ones Gmail still needs.
@@ -148,7 +185,7 @@ The app has one owner. Everyone who can sign in sees every connected account.
 ADMIN_PASSWORD=<password> bun scripts/smoke.ts https://<your-worker-url>
 ```
 
-It checks the page, sign-in, the session rules and the Gmail settings. It reads no mail.
+It checks the page, sign-in, the session rules, that `/mcp` wants a token, and the Gmail settings. It reads no mail.
 
 ## Local development
 
@@ -175,6 +212,12 @@ bun scripts/fake/slack.ts        # http://localhost:8811
 ```
 
 It has two invented workspaces, one for each kind of token, with many channels. Open it in a browser to make one slow, failing, limited or signed out, to deliver a message, and to see what was sent and marked read. After "expire the token", change `1` to `2` in that workspace's values, as you would replace a secret, and restart the app.
+
+To see UP Comms inside another app, run the fake host, with the app's address. It frames the app and answers the "Add to composer" and "New thread" buttons:
+
+```sh
+bun scripts/fake/host.ts http://localhost:8800   # http://127.0.0.1:8832
+```
 
 For email sign-in, set `OWNER_EMAILS` in `.dev.vars`. On localhost, without `RESEND_API_KEY`, the code is printed in the console.
 

@@ -12,6 +12,8 @@ const MAX_TEXT = 4_000;
 /** Of all messages in one result, so it stays well under what MCP clients cut off. */
 const MAX_RESULT_TEXT = 24_000;
 const MAX_LINE = 300;
+/** A chat message is found again only by paging back to it, so its hit shows more. */
+const MAX_CHAT_EXCERPT = 1_000;
 /** Of one message read on its own. */
 export const MAX_CHUNK = 24_000;
 
@@ -55,7 +57,7 @@ const about = (message: CommsMessage) => ({
 /** A search hit's message: where it is and an excerpt. */
 export const excerpt = (source: CommsSource, message: CommsMessage) => ({
   ...about(message),
-  excerpt: line(wholeText(source, message)),
+  excerpt: line(wholeText(source, message), isMail(source) ? MAX_LINE : MAX_CHAT_EXCERPT),
 });
 
 export function messageEntry(source: CommsSource, message: CommsMessage) {

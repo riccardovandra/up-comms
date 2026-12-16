@@ -17,7 +17,8 @@ export const MAX_AGENT_CURSOR = 4_000;
 /** Pages of the network read for one call, when the first ones have nothing new. */
 const MAX_TURNS = 3;
 
-interface Mark {
+/** Where a page starts. Empty at the newest. */
+export interface Mark {
   /** The network's own cursor. Absent on its first page. */
   readonly cursor?: string;
   /** The last row shown, and its time in case it has moved or gone. */
@@ -29,7 +30,8 @@ interface Mark {
 
 const encode = (mark: Mark) => base64UrlEncode(new TextEncoder().encode(JSON.stringify(mark)));
 
-function decode(cursor: string | undefined): Mark {
+/** Reads a cursor the agent gave back. Do it before `ask`, which hides errors that are not a network's. */
+export function startAt(cursor: string | undefined): Mark {
   if (!cursor) return {};
   try {
     const mark = JSON.parse(new TextDecoder().decode(base64UrlDecode(cursor))) as Mark;
@@ -54,10 +56,10 @@ const following = (cursor: string | null) => (cursor ? encode({ cursor }) : null
 /** Newest first: the rows after the last one shown. */
 export async function pageOfConversations(
   read: (page: { cursor?: string }) => Promise<CommsConversationsResult>,
-  cursor: string | undefined,
+  start: Mark,
   limit: number,
 ) {
-  let mark = decode(cursor);
+  let mark = start;
   for (let turn = 1; ; turn++) {
     const page = await read(pageInput(mark));
     const all = page.conversations;
@@ -88,11 +90,11 @@ export async function pageOfConversations(
 /** Oldest first: the messages before the oldest one shown, as many as `fit` says. */
 export async function pageOfMessages(
   read: (page: { cursor?: string }) => Promise<CommsMessagesResult>,
-  cursor: string | undefined,
+  start: Mark,
   /** How many of these, counted from the newest, go in one result. At least one. */
   fit: (messages: ReadonlyArray<CommsMessage>) => number,
 ) {
-  let mark = decode(cursor);
+  let mark = start;
   for (let turn = 1; ; turn++) {
     const page = await read(pageInput(mark));
     const all = page.messages;
@@ -108,23 +110,23 @@ export async function pageOfMessages(
       continue;
     }
     const before = all.slice(0, end);
-    const start = Math.max(0, end - Math.max(1, fit(before)));
-    const oldest = all[start];
+    const from = Math.max(0, end - Math.max(1, fit(before)));
+    const oldest = all[from];
     const nextCursor =
-      oldest && start > 0
+      oldest && from > 0
         ? encode({ ...pageInput(mark), id: oldest.id, time: oldest.time })
         : following(page.nextCursor);
-    return { page, messages: all.slice(start, end), nextCursor, isFirst: cursor === undefined };
+    return { page, messages: all.slice(from, end), nextCursor };
   }
 }
 
 /** One message, looked for on the page of `cursor` and the ones before it. */
 export async function findMessage(
   read: (page: { cursor?: string }) => Promise<CommsMessagesResult>,
-  cursor: string | undefined,
+  start: Mark,
   messageId: string,
 ): Promise<CommsMessage | null> {
-  let from = decode(cursor).cursor;
+  let from = start.cursor;
   for (let turn = 1; turn <= MAX_TURNS; turn++) {
     const page = await read(from ? { cursor: from } : {});
     const found = page.messages.find((message) => message.id === messageId);
@@ -137,15 +139,14 @@ export async function findMessage(
 
 export async function pageOfHits(
   read: (page: { cursor?: string }) => Promise<CommsSearchResult>,
-  cursor: string | undefined,
+  start: Mark,
   limit: number,
 ) {
-  const mark = decode(cursor);
-  const page = await read(pageInput(mark));
-  const end = (mark.skip ?? 0) + limit;
+  const page = await read(pageInput(start));
+  const end = (start.skip ?? 0) + limit;
   return {
     hits: page.hits.slice(end - limit, end),
     nextCursor:
-      end < page.hits.length ? encode({ ...pageInput(mark), skip: end }) : following(page.nextCursor),
+      end < page.hits.length ? encode({ ...pageInput(start), skip: end }) : following(page.nextCursor),
   };
 }

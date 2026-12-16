@@ -1,7 +1,8 @@
 #!/usr/bin/env bun
 // End-to-end check of a deployed UP Comms: the page and its policy, sign-in, the
-// session rules, the source list and the Gmail settings. It reads no mail and
-// leaves nothing behind but an unused sign-in link, which expires in 10 minutes.
+// session rules, the token check on /mcp, the source list and the Gmail settings.
+// It reads no mail and leaves nothing behind but an unused sign-in link, which
+// expires in 10 minutes.
 //   ADMIN_PASSWORD=... bun scripts/smoke.ts https://up-comms.example.workers.dev
 // Prints a line per step and never prints the password, the session or a link.
 
@@ -89,6 +90,15 @@ if (signedIn) {
   await step("a write from another site is refused", async () => {
     const response = await call("POST", "/api/google/start", {}, { Origin: "https://example.com" });
     check(response.status === 403, `answered ${response.status}`);
+  });
+
+  await step("/mcp wants a token, and the session is not one", async () => {
+    const ping = { jsonrpc: "2.0", id: 1, method: "ping" };
+    const response = await call("POST", "/mcp", ping);
+    check(response.status === 401, `answered ${response.status}`);
+    check(response.headers.get("WWW-Authenticate")?.startsWith("Bearer "), "it names no scheme");
+    const { url } = await read<{ url: string }>("GET", "/api/tokens");
+    console.log(`     agents connect to ${url}`);
   });
 
   await step("the accounts are listed from the database", async () => {

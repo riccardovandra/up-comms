@@ -9,6 +9,7 @@ import {
   MAX_SEND_TEXT,
   MAX_SOURCE_ID,
   type CommsMessagesResult,
+  type CommsRecipients,
   type CommsSource,
 } from "../../shared/comms.ts";
 import type { AppContext } from "../http.ts";
@@ -33,6 +34,8 @@ import {
   pageOfConversations,
   pageOfHits,
   pageOfMessages,
+  startAt,
+  type Mark,
 } from "./paging.ts";
 import { inputSchema, readArgs, type Args, type Fields } from "./schema.ts";
 
@@ -137,6 +140,11 @@ const needThreads = ({ source }: SourceAdapter) => {
   });
 };
 
+const people = ({ to, cc }: CommsRecipients): CommsRecipients => ({
+  to: to.map((one) => line(one)),
+  cc: cc.map((one) => line(one)),
+});
+
 /** The conversation, or one thread in it, read a page at a time. */
 const reader =
   (source: SourceAdapter, conversationId: string, threadId: string | undefined) =>
@@ -159,13 +167,14 @@ async function readMessages(
 ): Promise<object> {
   const source = await opened(app, args.accountId);
   if (args.threadId) needThreads(source);
-  const { page, messages, nextCursor, isFirst } = await pageOfMessages(
+  const { page, messages, nextCursor } = await pageOfMessages(
     reader(source, args.conversationId, args.threadId),
-    args.cursor,
+    startAt(args.cursor),
     fitMessages(source.source, args.limit ?? 20),
   );
   const mail = isMail(source.source);
-  const targets = isFirst ? page.replyTargets : null;
+  // Older pages leave it out: a reply answers the newest message.
+  const targets = args.cursor ? null : page.replyTargets;
   const link = mail ? messages.at(-1)?.permalink : undefined;
   return {
     notice: UNTRUSTED,
@@ -182,8 +191,8 @@ async function readMessages(
       ? {
           reply: {
             replyToMessageId: targets.messageId,
-            goesTo: targets.reply,
-            withReplyAll: targets.replyAll,
+            goesTo: people(targets.reply),
+            withReplyAll: people(targets.replyAll),
           },
         }
       : {}),
@@ -229,7 +238,7 @@ async function checkReply(source: SourceAdapter, args: ReplyArgs) {
   const targets = page.replyTargets;
   // Known for the latest message only. For an older one, its sender gets the reply.
   if (targets?.messageId !== args.replyToMessageId) return null;
-  return args.replyAll ? targets!.replyAll : targets!.reply;
+  return people(args.replyAll ? targets!.replyAll : targets!.reply);
 }
 
 const nothingDone = (body: ToolFailure) =>
@@ -315,6 +324,9 @@ async function act(
   return messageId;
 }
 
+const sentTo = (recipients: CommsRecipients | null) =>
+  recipients ? { notice: UNTRUSTED, recipients } : {};
+
 const replyTarget = (args: ReplyArgs): ActionTarget => ({
   sourceId: args.accountId,
   conversationId: args.conversationId,
@@ -390,7 +402,7 @@ export const TOOLS: ReadonlyArray<Tool> = [
     },
     annotations: READS,
     async run(args, ctx) {
-      needAccountFor(args);
+      const start = startOf(args);
       const limit = args.limit ?? 10;
       const result = await onAccounts(ctx, args.accountId, async (source, signal) => {
         const { rows, nextCursor, unreadKnown } = await pageOfConversations(
@@ -398,7 +410,7 @@ export const TOOLS: ReadonlyArray<Tool> = [
             args.unreadOnly
               ? source.unread(signal, { ...page, limit })
               : source.listConversations({ ...page, limit }, signal),
-          args.cursor,
+          start,
           limit,
         );
         return {
@@ -475,7 +487,7 @@ export const TOOLS: ReadonlyArray<Tool> = [
       if (args.threadId) needThreads(source);
       const message = await findMessage(
         reader(source, args.conversationId, args.threadId),
-        args.cursor,
+        startAt(args.cursor),
         args.messageId,
       );
       if (!message) {
@@ -512,12 +524,12 @@ export const TOOLS: ReadonlyArray<Tool> = [
     },
     annotations: READS,
     async run(args, ctx) {
-      needAccountFor(args);
+      const start = startOf(args);
       const limit = args.limit ?? 10;
       const result = await onAccounts(ctx, args.accountId, async (source, signal) => {
         const { hits, nextCursor } = await pageOfHits(
           (page) => source.search({ ...page, query: args.query, limit }, signal),
-          args.cursor,
+          start,
           limit,
         );
         return {
@@ -568,7 +580,7 @@ export const TOOLS: ReadonlyArray<Tool> = [
       const draftId = await act(ctx, "draft", replyTarget(args), async (signal) =>
         (await source.draft(replyInput(args), signal)).draftId,
       );
-      return { saved: true, draftId, conversationId: args.conversationId, ...(recipients ? { recipients } : {}) };
+      return { saved: true, draftId, conversationId: args.conversationId, ...sentTo(recipients) };
     },
   }),
   tool({
@@ -602,7 +614,7 @@ export const TOOLS: ReadonlyArray<Tool> = [
       const messageId = await act(ctx, "send", replyTarget(args), async (signal) =>
         (await source.send(replyInput(args), signal)).messageId,
       );
-      return { sent: true, messageId, conversationId: args.conversationId, ...(recipients ? { recipients } : {}) };
+      return { sent: true, messageId, conversationId: args.conversationId, ...sentTo(recipients) };
     },
   }),
   tool({
@@ -625,7 +637,7 @@ export const TOOLS: ReadonlyArray<Tool> = [
     async run({ accountId, conversationId, upToMessageId }, ctx) {
       const source = await beforeWriting(async () => {
         const source = await opened(ctx.app, accountId);
-        if (await findMessage(reader(source, conversationId, undefined), undefined, upToMessageId)) {
+        if (await findMessage(reader(source, conversationId, undefined), {}, upToMessageId)) {
           return source;
         }
         throw new ToolError({
@@ -650,8 +662,8 @@ const UNREAD_PARTLY_KNOWN =
   "This account could not check everything, so it may have more unread conversations than these.";
 
 /** Each account has its own cursor, so one cannot page all of them. */
-function needAccountFor(args: { readonly accountId?: string; readonly cursor?: string }): void {
-  if (!args.cursor || args.accountId) return;
+function startOf(args: { readonly accountId?: string; readonly cursor?: string }): Mark {
+  if (!args.cursor || args.accountId) return startAt(args.cursor);
   throw new ToolError({
     error: "invalid_arguments",
     message: "A cursor belongs to one account.",
