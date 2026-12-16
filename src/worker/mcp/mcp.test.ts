@@ -209,6 +209,27 @@ describe("the protocol", () => {
     expect((await handleMcp(below, app.app)).status).toBe(404);
   });
 
+  it("answers params that are null or not an object, and never breaks on them", async () => {
+    const send = async (method: string, params: unknown) => {
+      const response = await post({ jsonrpc: "2.0", id: 1, method, params }, bearer(reader));
+      expect(response.status).toBe(200);
+      return (await response.json()) as Loose;
+    };
+    expect((await send("initialize", null)).result.protocolVersion).toBe("2025-11-25");
+    expect((await send("tools/list", null)).result.tools).toHaveLength(READ_TOOLS.length);
+    expect((await send("tools/call", null)).error.code).toBe(-32602);
+    for (const params of [[], ["list_accounts"], "x", 7, true, false, 0, ""]) {
+      for (const method of ["initialize", "tools/call"]) {
+        expect((await send(method, params)).error.code).toBe(-32602);
+      }
+    }
+    for (const given of [null, [], "x", 7]) {
+      const answer = await send("tools/call", { name: "read_conversation", arguments: given });
+      expect(answer.result.isError).toBe(true);
+      expect(JSON.parse(answer.result.content[0].text).error).toBe("invalid_arguments");
+    }
+  });
+
   it("describes every parameter, and refuses ones a tool does not have", async () => {
     const { tools } = (await rpc(sender, "tools/list")).result;
     for (const tool of tools) {

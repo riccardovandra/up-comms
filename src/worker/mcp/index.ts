@@ -18,7 +18,7 @@ const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05
 interface RpcRequest {
   readonly id?: string | number | null;
   readonly method: string;
-  readonly params?: Readonly<Record<string, unknown>>;
+  readonly params?: unknown;
 }
 
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -30,9 +30,12 @@ const rpcError = (id: RpcRequest["id"], code: number, message: string, status = 
     { status, headers: NO_STORE },
   );
 
+const isObject = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
 const isRpcRequest = (body: unknown): body is RpcRequest => {
-  if (!body || typeof body !== "object" || Array.isArray(body)) return false;
-  const { jsonrpc, method } = body as Record<string, unknown>;
+  if (!isObject(body)) return false;
+  const { jsonrpc, method } = body;
   return jsonrpc === "2.0" && typeof method === "string";
 };
 
@@ -103,9 +106,12 @@ export async function handleMcp(request: Request, app: AppContext): Promise<Resp
   if (!isRpcRequest(body)) {
     return rpcError(null, -32600, "Send one JSON-RPC 2.0 request at a time.", 400);
   }
-  const { id, method, params = {} } = body;
+  const { id, method } = body;
   // A notification wants no answer.
   if (id === undefined) return new Response(null, { status: 202 });
+  // Some clients write null for "none".
+  const params = body.params ?? {};
+  if (!isObject(params)) return rpcError(id, -32602, "params must be an object.");
 
   switch (method) {
     case "initialize": {
