@@ -1,6 +1,9 @@
 import { useSyncExternalStore } from "react";
 
 const SHOWN_MS = 3_000;
+/** A longer note stays long enough to be read. */
+const MS_PER_CHARACTER = 60;
+const MAX_SHOWN_MS = 15_000;
 
 let current: string | null = null;
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -15,7 +18,8 @@ const set = (text: string | null) => {
 export function toast(text: string): void {
   set(text);
   clearTimeout(timer);
-  timer = setTimeout(() => set(null), SHOWN_MS);
+  const readMs = Math.min(text.length * MS_PER_CHARACTER, MAX_SHOWN_MS);
+  timer = setTimeout(() => set(null), Math.max(SHOWN_MS, readMs));
 }
 
 const subscribe = (listener: () => void) => {

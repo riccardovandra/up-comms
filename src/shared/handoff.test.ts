@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { formatCommsHandoff } from "./handoff.ts";
+import { MAX_EMBED_MESSAGES, MAX_EMBED_TEXT, parseFrameMessage } from "./embed.ts";
+import { fitHandoff, formatCommsHandoff, sendToAgentMessage } from "./handoff.ts";
 
 describe("formatCommsHandoff", () => {
   it("quotes the source, conversation, authors, local times and cleaned text", () => {
@@ -77,5 +78,53 @@ describe("formatCommsHandoff", () => {
         "> Following up.",
       ].join("\n"),
     );
+  });
+});
+
+describe("a thread too big for one hand-off", () => {
+  const thread = (count: number, size: number) => ({
+    sourceKind: "slack" as const,
+    sourceName: "work",
+    conversationName: "general",
+    inThread: true,
+    messages: Array.from({ length: count }, (_, at) => ({
+      id: `m${at}`,
+      author: "Lee",
+      text: `start${at} ${"x".repeat(size)} end${at}`,
+      time: "2026-12-04T10:00:00.000Z",
+    })),
+  });
+  const send = (handoff: Parameters<typeof fitHandoff>[0]) => {
+    const message = sendToAgentMessage({ ...handoff, requestId: "r", target: "composer" });
+    expect(parseFrameMessage(message)).toEqual(message);
+    return message;
+  };
+
+  it("leaves nothing out, and says nothing, when all of it fits", () => {
+    expect(fitHandoff(thread(MAX_EMBED_MESSAGES, 10))).toMatchObject({ note: null });
+    expect(send(thread(3, 10)).messages).toHaveLength(3);
+  });
+
+  it("keeps the newest whole messages and says how many are missing", () => {
+    for (const [count, size] of [
+      [MAX_EMBED_MESSAGES + 1, 10],
+      [30, 20_000],
+    ] as const) {
+      const { messages, text } = send(thread(count, size));
+      const missing = count - messages.length;
+      expect(missing).toBeGreaterThan(0);
+      expect(text.split("\n")[1]).toContain(
+        missing === 1 ? "The earliest message was left out" : `The ${missing} earliest messages were left out`,
+      );
+      expect(text).toContain(`start${missing} `);
+      expect(text).not.toContain(`start${missing - 1} `);
+      expect(text.endsWith(`end${count - 1}`)).toBe(true);
+    }
+  });
+
+  it("says when one message is cut, and when earlier ones are not loaded", () => {
+    const huge = send(thread(1, MAX_EMBED_TEXT));
+    expect(huge.text).toContain("The end of this message was left out");
+    expect(send({ ...thread(1, 5), earlierNotLoaded: true }).text).toContain("not loaded yet");
   });
 });

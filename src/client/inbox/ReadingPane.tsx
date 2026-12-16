@@ -172,7 +172,12 @@ export function ReadingPane(props: {
             })}
             {messages.length > 0 && (mail || open.threadId) ? (
               <div className="whole">
-                <SendToAgent scope="thread" {...agent} messages={messages} />
+                <SendToAgent
+                  scope="thread"
+                  {...agent}
+                  messages={messages}
+                  earlierNotLoaded={Boolean(history?.nextCursor)}
+                />
               </div>
             ) : null}
           </div>

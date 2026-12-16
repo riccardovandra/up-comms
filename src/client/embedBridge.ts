@@ -41,7 +41,8 @@ function subscribeHost(listener: () => void): () => void {
 const readHost = () => host;
 
 /** The embedding app once it has said hello, else null. */
-export const useEmbedHost = (): Host | null => useSyncExternalStore(subscribeHost, readHost);
+export const useEmbedHost = (): Host | null =>
+  useSyncExternalStore(subscribeHost, readHost, readHost);
 
 /** Sends to the app that said hello; a no-op outside one. */
 export function postToEmbedParent(message: EmbedFrameMessage): void {
