@@ -1,2 +1,2 @@
-/** Owner: slice S3. Vars and bindings only `/mcp` needs, if any. */
+/** Vars and bindings only `/mcp` needs. None: its tokens are in D1. */
 export interface McpEnv {}

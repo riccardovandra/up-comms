@@ -10,7 +10,7 @@ html, body, #root { height: 100%; }
 body { margin: 0; background: var(--bg); color: var(--fg); font-size: 12px; }
 button, input, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
-button:disabled { opacity: .5; cursor: default; }
+button:disabled, button[aria-disabled="true"] { opacity: .5; cursor: default; }
 :focus-visible { outline: 2px solid var(--ring); outline-offset: -1px; }
 svg { width: 14px; height: 14px; flex-shrink: 0; }
 h1, h2, h3, p, ul { margin: 0; padding: 0; }
@@ -129,7 +129,7 @@ input:focus, textarea:focus { border-color: var(--ring); box-shadow: 0 0 0 3px c
 @media (hover: none) { .msg .toolbar:not(:empty) { display: flex; position: static; width: fit-content; margin-bottom: 4px; } }
 .toolbar button { border: 0; background: none; padding: 2px 6px; border-radius: 4px; font-size: 11px; }
 .toolbar button:hover { background: var(--accent); }
-.whole { padding: 8px 14px; }
+.whole { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 14px; }
 .whole:empty { display: none; }
 
 .btn { display: inline-block; border: 1px solid transparent; background: none; padding: 3px 9px; border-radius: 5px; font-size: 11px; line-height: 16px; text-decoration: none; white-space: nowrap; color: inherit; }
@@ -172,6 +172,12 @@ input:focus, textarea:focus { border-color: var(--ring); box-shadow: 0 0 0 3px c
 code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
 .copy { display: flex; gap: 8px; align-items: center; }
 .copy code { flex: 1; min-width: 0; overflow-wrap: anywhere; padding: 5px 9px; border: 1px solid var(--border); border-radius: 6px; background: var(--field); }
+.settings-section h3 { margin-top: 6px; font-size: 12px; font-weight: 600; }
+.new-token { display: flex; flex-direction: column; gap: 10px; }
+.new-token.panel { padding: 12px; border: 1px solid var(--ring); border-radius: 8px; }
+.copy .btn { flex: none; }
+.check { display: flex; gap: 8px; align-items: flex-start; }
+.check input { flex: none; width: 14px; height: 14px; margin: 2px 0 0; padding: 0; accent-color: var(--primary); }
 
 /* iOS zooms the page into any field with smaller text. */
 @media (pointer: coarse) { input, textarea { font-size: 16px; } }

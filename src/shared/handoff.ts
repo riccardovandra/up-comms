@@ -21,6 +21,8 @@ export interface CommsHandoff {
   readonly conversationName: string;
   readonly inThread: boolean;
   readonly messages: ReadonlyArray<CommsMessage>;
+  /** The thread has messages before these that the app has not loaded. */
+  readonly earlierNotLoaded?: boolean;
   /** Defaults to the viewer's own time zone, as the panel shows times. */
   readonly timeZone?: string;
 }
@@ -52,13 +54,14 @@ const baseSubject = (subject: string) => subject.replace(/^(?:\s*(?:re|fwd?|aw|s
  * author and time. Mail names its subject once (again only when it changes),
  * lists recipients, and leaves out the quoted history every reply repeats.
  */
-export function formatCommsHandoff(handoff: CommsHandoff): string {
+export function formatCommsHandoff(handoff: CommsHandoff, note: string | null = null): string {
   const label = COMMS_KIND_LABELS[handoff.sourceKind];
   const source = handoff.sourceName.startsWith(label)
     ? handoff.sourceName
     : `${label} · ${handoff.sourceName}`;
   const where = `${handoff.inThread ? "Thread in " : ""}${handoff.conversationName}`;
   const lines = [`**${source} · ${where}**`];
+  if (note) lines.push(note);
   let subject = handoff.sourceKind === "gmail" ? baseSubject(handoff.conversationName) : "";
   for (const message of handoff.messages) {
     lines.push("", `**${message.author}** · ${handoffTime(message.time, handoff.timeZone)}`);
@@ -76,6 +79,39 @@ export function formatCommsHandoff(handoff: CommsHandoff): string {
   return lines.map((line) => (line ? `> ${line}` : ">")).join("\n");
 }
 
+/** Room for the heading and the note, which the messages must leave. */
+const HEADING_ROOM = 2_000;
+
+/**
+ * The newest messages that fit in one hand-off, and what to tell the user and
+ * the agent when that is not all of them. Null when nothing is missing.
+ */
+export function fitHandoff(handoff: CommsHandoff): {
+  readonly messages: ReadonlyArray<CommsMessage>;
+  readonly note: string | null;
+} {
+  const { messages, earlierNotLoaded } = handoff;
+  let room = MAX_EMBED_TEXT - HEADING_ROOM;
+  let kept = 0;
+  let shortened = false;
+  for (const message of messages.slice(-MAX_EMBED_MESSAGES).reverse()) {
+    // Each with a heading of its own, so a little more than it takes in the end.
+    room -= formatCommsHandoff({ ...handoff, messages: [message] }).length + 4;
+    if (room < 0 && kept > 0) break;
+    shortened = room < 0;
+    kept += 1;
+  }
+  const dropped = messages.length - kept;
+  const notes = [
+    dropped > 0
+      ? `${dropped === 1 ? "The earliest message was" : `The ${dropped} earliest messages were`} left out: the thread is too long to hand over at once.`
+      : null,
+    earlierNotLoaded ? "Messages before these were left out: they are not loaded yet." : null,
+    shortened ? "The end of this message was left out: it is too long to hand over whole." : null,
+  ].filter((note) => note !== null);
+  return { messages: kept > 0 ? messages.slice(-kept) : [], note: notes.join(" ") || null };
+}
+
 /** What `send-to-agent` carries, from the app's own shapes, inside the protocol's bounds. */
 export function sendToAgentMessage(
   input: CommsHandoff & {
@@ -84,8 +120,7 @@ export function sendToAgentMessage(
     readonly permalink?: string | null;
   },
 ): EmbedSendToAgentMessage {
-  // The newest messages matter most when a thread is longer than one hand-off.
-  const messages = input.messages.slice(-MAX_EMBED_MESSAGES);
+  const { messages, note } = fitHandoff(input);
   const permalink = input.permalink ?? (messages.length === 1 ? messages[0]!.permalink : null);
   return {
     type: "up-comms:send-to-agent",
@@ -107,7 +142,7 @@ export function sendToAgentMessage(
       ...(message.subject ? { subject: clip(message.subject, MAX_EMBED_NAME) } : {}),
       ...(message.to ? { to: clip(message.to, MAX_EMBED_RECIPIENTS) } : {}),
     })),
-    text: clip(formatCommsHandoff({ ...input, messages }), MAX_EMBED_TEXT),
+    text: clip(formatCommsHandoff({ ...input, messages }, note), MAX_EMBED_TEXT),
   };
 }
 

@@ -36,6 +36,8 @@ export class SourceError extends Error {
 export interface PageInput {
   /** `nextCursor` of the previous page. */
   readonly cursor?: string;
+  /** How many the caller has use for. A hint: a network may ignore it and answer with more. */
+  readonly limit?: number;
 }
 
 /**
@@ -48,8 +50,11 @@ export interface SourceAdapter {
   readonly source: CommsSource;
   /** Recent conversations, newest first. Set `unreadKnown` when the counts are real. */
   listConversations(input: PageInput, signal: AbortSignal): Promise<CommsConversationsResult>;
-  /** Only the conversations with unread messages, including ones the first page leaves out. */
-  unread(signal: AbortSignal): Promise<CommsConversationsResult>;
+  /**
+   * Only the conversations with unread messages, including ones the first page leaves out.
+   * A network that answers with `nextCursor` takes it back in `input`.
+   */
+  unread(signal: AbortSignal, input?: PageInput): Promise<CommsConversationsResult>;
   /** The conversation's messages. Older pages come through `cursor`. */
   messages(
     input: PageInput & { readonly conversationId: string },

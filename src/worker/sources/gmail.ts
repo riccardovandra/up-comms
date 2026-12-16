@@ -23,7 +23,14 @@ import {
   visibleMessages,
   type GmailThread,
 } from "./gmail/parse.ts";
-import { accountIdOf, SourceError, sourceIdOf, type NetworkModule, type SourceAdapter } from "./types.ts";
+import {
+  accountIdOf,
+  SourceError,
+  sourceIdOf,
+  type NetworkModule,
+  type PageInput,
+  type SourceAdapter,
+} from "./types.ts";
 
 // Each row costs one request, and a Worker on the Free plan may make 50 per call.
 const PAGE_SIZE = 30;
@@ -143,26 +150,23 @@ function gmailAdapter(app: AppContext, account: Account): SourceAdapter {
     return { raw: rawMessage(buildReply(account.name, to, input.text)), threadId: thread.id };
   };
 
+  /** A shorter page costs fewer requests, so `/mcp` can list several accounts in one call. */
+  const pageOf = ({ cursor, limit }: PageInput, most: number) => ({
+    maxResults: String(Math.min(limit ?? most, most)),
+    ...(cursor ? { pageToken: cursor } : {}),
+  });
+
   return {
     source: toSource(account),
 
-    listConversations: ({ cursor }, signal) =>
-      listThreads(
-        client,
-        account,
-        {
-          labelIds: "INBOX",
-          maxResults: String(PAGE_SIZE),
-          ...(cursor ? { pageToken: cursor } : {}),
-        },
-        signal,
-      ),
+    listConversations: (page, signal) =>
+      listThreads(client, account, { labelIds: "INBOX", ...pageOf(page, PAGE_SIZE) }, signal),
 
-    unread: (signal) =>
+    unread: (signal, page = {}) =>
       listThreads(
         client,
         account,
-        { labelIds: ["INBOX", "UNREAD"], maxResults: String(PAGE_SIZE) },
+        { labelIds: ["INBOX", "UNREAD"], ...pageOf(page, PAGE_SIZE) },
         signal,
       ),
 
@@ -214,18 +218,18 @@ function gmailAdapter(app: AppContext, account: Account): SourceAdapter {
       }
     },
 
-    async search({ query, cursor }, signal) {
-      const page = await client.get<{
+    async search({ query, ...page }, signal) {
+      const found = await client.get<{
         readonly messages?: ReadonlyArray<{ readonly id: string; readonly threadId: string }>;
         readonly nextPageToken?: string;
       }>(
         "/messages",
-        { q: query, maxResults: String(SEARCH_SIZE), ...(cursor ? { pageToken: cursor } : {}) },
+        { q: query, ...pageOf(page, SEARCH_SIZE) },
         signal,
       );
       // Newest first, so the first hit in a thread is its latest match.
       const byThread = new Map<string, string>();
-      for (const { id, threadId } of page.messages ?? []) {
+      for (const { id, threadId } of found.messages ?? []) {
         if (!byThread.has(threadId)) byThread.set(threadId, id);
       }
       const hits = await mapParallel([...byThread], async ([threadId, messageId]) => {
@@ -246,7 +250,7 @@ function gmailAdapter(app: AppContext, account: Account): SourceAdapter {
           throw cause;
         }
       });
-      return { hits: hits.filter((hit) => hit !== null), nextCursor: page.nextPageToken ?? null };
+      return { hits: hits.filter((hit) => hit !== null), nextCursor: found.nextPageToken ?? null };
     },
   };
 }
