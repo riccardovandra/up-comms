@@ -1,6 +1,6 @@
 # UP Comms
 
-One inbox for mail and chat, for people and agents, on Cloudflare Workers and D1. Tooling is Bun, Vite, Vitest, wrangler.
+One inbox for mail and chat, for people and agents, on Cloudflare Workers and D1. Tooling is Bun, Vite, Vitest, wrangler. Wrangler and the tests need Node.js 24 installed too: under Bun alone the local app answers 503.
 
 ## Commands
 
@@ -11,7 +11,7 @@ One inbox for mail and chat, for people and agents, on Cloudflare Workers and D1
 - `bun run test`, `bun run typecheck`, `bun run build`.
 - `bun run deploy`: build, apply remote D1 migrations, deploy. Needs a POSIX shell.
 - `ADMIN_PASSWORD=... bun scripts/smoke.ts <url>`: end-to-end check of a deployed app.
-- `scripts/scan-public.sh`: secret and identity scan of the working tree. Add `--all-refs` to cover all history. Run it before any push.
+- `scripts/scan-public.sh`: secret and identity scan of the working tree. Add `--all-refs` to cover all history, branch names and pull request text. Run it before any push. Names that only you know to be private go in a file outside the repo, which its header describes.
 
 ## Where things are
 
@@ -26,9 +26,7 @@ One inbox for mail and chat, for people and agents, on Cloudflare Workers and D1
 
 ## Adding to it
 
-Networks and features not built yet are stubs with an `OWNER` comment that says what to fill in: `grep -rn "OWNER:" src`. They are already registered, so fill in the stub and leave the registries alone.
-
-- A network: its module in `src/worker/sources/`, its settings in `src/client/settings/networks/`, its vars and secrets in its own `Env` interface.
+- A network: its module in `src/worker/sources/`, listed in `registry.ts` there, its settings in `src/client/settings/networks/`, listed in `index.ts` there, and its vars and secrets in its own `Env` interface.
 - A table: a new migration. Numbers are reserved: 0001-0009 foundation, 0010-0019 Slack, 0020-0029 Matrix and live updates, 0030-0039 agents. Later work starts at 0040.
 - Local ports: 8800 foundation, 8810 Slack, 8820 Matrix, 8830 agents. A fake service listens one above its app.
 
@@ -45,3 +43,12 @@ Networks and features not built yet are stubs with an `OWNER` comment that says 
 - The default names are Worker `up-comms`, D1 `up-comms`, R2 `up-comms-media`. Try deploys under other names.
 - Migrations are append-only. Never renumber, rename or edit an applied file.
 - This repo is public. No real names, addresses, clients or local paths in code, fixtures, commits or pull requests. Fixture ids start with `s<slice>-fixture` and fixture domains end in `.example`.
+
+## Once this repo is public
+
+- **Deploy on Railway button:** the steps are in `bridge-box/README.md`, under "Publish the Railway template".
+- **Deploy to Cloudflare button:** it is in `README.md` and needs no setup, but nobody has pressed it yet.
+  1. Press it, signed in to Cloudflare and GitHub. On the setup page, name the copied repository, the Worker, the database and the bucket `up-comms-button`. **Never leave `up-comms` there on an account that already runs UP Comms: that replaces it.**
+  2. Fill in `ADMIN_PASSWORD` and `ENCRYPTION_KEY`, change nothing else, and deploy.
+  3. Run `ADMIN_PASSWORD=<password> bun scripts/smoke.ts https://<the address it shows>`.
+  4. Delete the Worker, the database, the bucket and the repository named `up-comms-button`. Then remove the paragraph "The button has not been pressed in testing" from `README.md`, except for what it says about D1.

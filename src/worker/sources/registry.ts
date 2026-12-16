@@ -1,6 +1,6 @@
 /**
- * Every network the app knows. All v1 networks are registered already: a slice
- * fills in its own module and does not edit this file.
+ * Every network the app knows. To add one, write its module and list it in
+ * `NETWORKS`.
  */
 import type { CommsSourcesResult } from "../../shared/comms.ts";
 import type { AppContext } from "../http.ts";

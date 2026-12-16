@@ -1,6 +1,6 @@
 # Bridge box
 
-A small server of your own that brings WhatsApp, Signal and Telegram into UP Comms. Your phone links to it the way it links to WhatsApp Web. Gmail and Slack work without it.
+A small server of your own that brings WhatsApp, Signal and Telegram into [UP Comms](../README.md). Your phone links to it the way it links to WhatsApp Web. Gmail and Slack work without it.
 
 ## Read this first
 
@@ -8,14 +8,15 @@ A small server of your own that brings WhatsApp, Signal and Telegram into UP Com
 - **Meta's terms forbid unofficial WhatsApp clients.** Telegram says it watches accounts that use unofficial ones more closely.
 - **Your account could be restricted or banned.** A spare number is safer for a first try.
 - It can stop working whenever one of the three changes something, until the bridge is updated.
+- **Linking a real phone has not been tested yet.** Real WhatsApp and Signal QR codes appear. The rest was tested with pretend phones.
 
 ## What it is
 
 | Part | What it does | Reachable from the internet |
 | --- | --- | --- |
-| [Synapse](https://github.com/element-hq/synapse) | Holds the chats. UP Comms talks to it. | Yes, over HTTPS, with the key only |
+| [Synapse](https://github.com/element-hq/synapse), a chat server for the open [Matrix](https://matrix.org) network | Holds the chats. UP Comms talks to it. | Yes, over HTTPS, with the key only |
 | One bridge for each network | Links to your phone, passes messages on | No |
-| Postgres | Stores the chats and the links to your phones | No |
+| Postgres, a database | Stores the chats and the links to your phones | No |
 
 It needs about 400 MB of memory, and less than 1 GB of disk to begin with. Pictures and files people send you add to that.
 
@@ -25,11 +26,11 @@ One person uses a box. Nobody can sign up or sign in with a password, guests are
 
 ## Start one on Railway
 
-[Railway](https://railway.com) runs it for you, for about USD 4 to 6 a month at its prices of December 2026. That is mostly memory, at USD 10 for each GB a month.
+[Railway](https://railway.com) is a hosting service that runs it for you. You need its Hobby plan: USD 5 a month, which includes the first USD 5 of use. The box uses an estimated USD 4 to 6 a month at the prices of December 2026, mostly for memory. Railway's Free plan is too small for it.
 
 <!-- The one-click button goes here once the template exists. See "Publish the Railway template" below. -->
 
-You need [Bun](https://bun.sh) and the [Railway CLI](https://docs.railway.com/cli), signed in with `railway login`.
+You need Git, [Bun](https://bun.sh) and the [Railway CLI](https://docs.railway.com/cli), Railway's terminal program. Sign in with `railway login`, then:
 
 ```sh
 git clone https://github.com/riccardovandra/up-comms
@@ -38,7 +39,7 @@ railway init --name up-comms-bridge-box
 bun railway.ts
 ```
 
-It is ready about two minutes later. In your Railway project, open the **synapse** service:
+`bun railway.ts` creates the five parts and their secrets. The box is ready about two minutes later. In your Railway project, open the **synapse** service:
 
 - **Settings**, under Networking, shows its address. It ends in `.up.railway.app`.
 - **Variables** holds its key, `UP_COMMS_KEY`.
@@ -47,16 +48,18 @@ Then [connect it](#connect-it-to-up-comms).
 
 ## Start one on your own server
 
-You need Docker Engine 26 or newer with Compose, and an address with HTTPS.
+You need Git, Docker Engine 26 or newer with Compose, and a domain name for the box.
 
 ```sh
 git clone https://github.com/riccardovandra/up-comms
 cd up-comms/bridge-box
 docker compose up -d --build
-docker compose run --rm key      # prints the key for UP Comms
+docker compose run --rm key
 ```
 
-The box listens on `127.0.0.1:8008`, for that server only. Put HTTPS in front of it. With [Caddy](https://caddyserver.com), this is the whole config:
+The last command prints the key for UP Comms.
+
+The box listens on `127.0.0.1:8008`, for that server only. UP Comms runs on Cloudflare, so it has to reach the box from the internet, and it refuses an address without HTTPS. Put a web server in front that adds HTTPS. With [Caddy](https://caddyserver.com), this is the whole config, with your own domain name:
 
 ```
 bridge.example.com {
@@ -64,9 +67,11 @@ bridge.example.com {
 }
 ```
 
-A [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) to `http://localhost:8008` works too, and needs no open port. UP Comms runs on Cloudflare, so the address has to be reachable from the internet. UP Comms refuses an address without HTTPS.
+A [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/) to `http://localhost:8008` is the other way, and needs no open port. Neither has been tested with the box.
 
-To use another port, copy `.env.example` to `.env` and set `BRIDGE_BOX_PORT`.
+To use another port, copy `.env.example` to `.env` and set `BRIDGE_BOX_PORT` there. Then run `docker compose up -d` again.
+
+Open `https://<your address>/health` to check it. It answers `OK`. Then [connect it](#connect-it-to-up-comms).
 
 ## Connect it to UP Comms
 
@@ -75,7 +80,7 @@ To use another port, copy `.env.example` to `.env` and set `BRIDGE_BOX_PORT`.
 3. Next to a network, choose **Link**.
    - **WhatsApp**: on the phone, Settings, Linked devices, Link a device. Scan the code. You can also link with the phone number: UP Comms then shows a code to type on the phone.
    - **Signal**: on the phone, Settings, Linked devices, link a new device. Scan the code.
-   - **Telegram**: type the phone number, then the code Telegram sends you, then your password if you set one. [Set it up](#telegram) first.
+   - **Telegram**: [set it up](#telegram) first. Then type the phone number, the code Telegram sends you, and your password if you set one.
 
 Chats arrive over the next minutes, with the most recent messages. Older ones stay on your phone.
 
@@ -89,7 +94,7 @@ Telegram wants every app to have its own id, so you get one for yourself. It is 
 4. Copy **App api_id** (a number) and **App api_hash** (32 letters and digits). Keep the hash to yourself: Telegram does not let you replace it.
 5. Give both to the box:
    - Railway: in the **telegram** service, under Variables, fill in `TELEGRAM_API_ID` and `TELEGRAM_API_HASH`, and deploy the change. If UP Comms still says they are missing, redeploy the **synapse** service.
-   - Your own server: put them in `.env` next to `docker-compose.yml`, then run `docker compose up -d`.
+   - Your own server: copy `.env.example` to `.env` if you have not yet, fill in both there, then run `docker compose up -d`.
 
 WhatsApp and Signal work without this.
 
@@ -119,9 +124,9 @@ WhatsApp and Signal work without this.
 
 **Update.** Run `git pull`, then `docker compose up -d --build` or `bun railway.ts`. The versions are fixed in the Dockerfiles, so an update is always a change you choose. Networks stop accepting old clients, so look for one every month or two.
 
-**Back up.** On your own server, stop the box and copy its three volumes together: `up-comms-bridge-box_postgres`, `up-comms-bridge-box_synapse` and `up-comms-bridge-box_secrets`. On Railway, turn on backups for the two volumes. Whoever has a backup can read your chats and act as your linked device.
+**Back up.** On your own server, stop the box and copy its three volumes together: `up-comms-bridge-box_postgres`, `up-comms-bridge-box_synapse` and `up-comms-bridge-box_secrets`. On Railway, set a backup schedule for the volumes of **postgres** and **synapse**, in each service's **Backups** tab. Whoever has a backup can read your chats and act as your linked device.
 
-**Remove it.** Unlink each network in UP Comms first, so nothing stays on your phone's list of devices. Then delete the Railway project, or run `docker compose down --volumes`, which deletes every chat on the box.
+**Remove it.** Unlink each network in UP Comms first, so nothing stays on your phone's list of devices. Then delete the Railway project, or on your own server run `docker compose down --volumes`, which deletes every chat on the box.
 
 **When something does not work**, look at the logs: `docker compose logs`, or each service's logs on Railway. They hold warnings only, since more detail would write QR codes and phone numbers.
 
@@ -136,14 +141,32 @@ To work on UP Comms without a phone, see `scripts/fake/bridge-rooms.ts` and `scr
 
 ### Publish the Railway template
 
-For the maintainer, once this repository is public. Not done or tested yet.
+For the maintainer, once this repository is public. It gives the README its "Deploy on Railway" button. Not done or tested yet.
 
-1. In a Railway project made by `railway.ts`, open the project's settings, and under **Generate Template from Project** choose **Create Template**.
-2. In every service, set the source to this GitHub repository with `bridge-box` as root directory, and check the Dockerfile path, such as `postgres/Dockerfile`. Railway's documentation does not say whether that path starts at the root directory. If a build does not find the file, use `bridge-box/postgres/Dockerfile`.
-3. Replace each of the six secrets with `${{secret(64, "abcdef0123456789")}}`: `POSTGRES_PASSWORD` in postgres, `UP_COMMS_KEY` and `SYNAPSE_SECRET` in synapse, and `WHATSAPP_SECRET`, `TELEGRAM_SECRET` and `SIGNAL_SECRET` in their own bridges. **Check that no real value is left.** The other variables refer to these and stay as they are.
-4. Leave `TELEGRAM_API_ID` and `TELEGRAM_API_HASH` empty, and describe them as optional, with a link to [Telegram](#telegram) above.
-5. Check the volumes (`/var/lib/postgresql` in postgres, `/data` in synapse), the health check `/health` in synapse, and that only synapse has a public address, on port 8008.
-6. Start a box from the template's link and connect it. Then put the button in place of the comment in this file and in the main README, with the template's code:
+1. Start a new box to copy from, in a new clone, so the folder of your own box stays connected to it. **Never use a box that is linked to a phone.**
+
+   ```sh
+   git clone https://github.com/riccardovandra/up-comms up-comms-template
+   cd up-comms-template/bridge-box
+   railway init --name up-comms-template
+   bun railway.ts
+   railway templates create
+   ```
+
+2. Open the new template on [your Templates page](https://railway.com/workspace/templates) and choose **Edit**. In **each of the five services**:
+   - Source: `https://github.com/riccardovandra/up-comms`
+   - Root directory: `/bridge-box`
+   - Dockerfile path, counted from the root directory: `postgres/Dockerfile`, `synapse/Dockerfile`, `bridge/whatsapp.Dockerfile`, `bridge/telegram.Dockerfile` or `bridge/signal.Dockerfile`. If there is no such field, add it as the variable `RAILWAY_DOCKERFILE_PATH`.
+3. Replace the value of these six variables with `${{secret(64, "abcdef0123456789")}}`, so that every new box makes its own. **Check that no real value is left.**
+   - postgres: `POSTGRES_PASSWORD`
+   - synapse: `UP_COMMS_KEY` and `SYNAPSE_SECRET`
+   - whatsapp: `WHATSAPP_SECRET`
+   - telegram: `TELEGRAM_SECRET`
+   - signal: `SIGNAL_SECRET`
+4. Mark `TELEGRAM_API_ID` and `TELEGRAM_API_HASH` in telegram as optional. Leave every other variable as it is.
+5. Check that these came along: the volume `/var/lib/postgresql` in postgres, the volume `/data` and the health check `/health` in synapse, and a public address on port 8008 in synapse only. Save.
+6. Open the template's link, deploy it, and connect UP Comms to it. When that works, delete both test projects.
+7. Put this in place of the comment in this file and in the main README, with the code at the end of the template's link instead of `CODE`:
 
    ```md
    [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/CODE?utm_medium=integration&utm_source=button&utm_campaign=up-comms)

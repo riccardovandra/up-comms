@@ -11,7 +11,7 @@ describe("formatCommsHandoff", () => {
         sourceName: "slack-work",
         conversationName: "#eng-support",
         inThread: true,
-        timeZone: "Europe/Rome",
+        timeZone: "Europe/Paris",
         messages: [
           {
             id: "1",
@@ -43,7 +43,7 @@ describe("formatCommsHandoff", () => {
         sourceName: "Gmail · sam@desk.example",
         conversationName: "Designing the follow-up process",
         inThread: false,
-        timeZone: "Europe/Rome",
+        timeZone: "Europe/Paris",
         messages: [
           {
             id: "<a@x>",

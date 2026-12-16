@@ -1,6 +1,6 @@
 /**
- * Every `/api` route that a network or a slice brings. A slice fills in its own
- * list and does not edit this file.
+ * Every `/api` route. Each module exports its own list, and the networks' lists
+ * come with the registry, so a new network needs no change here.
  */
 import type { ApiRoute } from "./http.ts";
 import { liveRoutes } from "./live/index.ts";
